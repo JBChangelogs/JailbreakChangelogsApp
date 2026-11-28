@@ -57,6 +57,11 @@ export function notesSince(notes: string, currentVersion: string | undefined): s
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
   {
+    version: '0.10.4',
+    date: '2026-11-28',
+    changed: ['Inventories, dupes, trade history and the server trackers load from our new data server']
+  },
+  {
     version: '0.10.3',
     date: '2026-11-28',
     added: [

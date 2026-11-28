@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-const COMMON_REGIONS_URL = 'https://inventories.jailbreakchangelogs.com/servers/regions/common'
+const COMMON_REGIONS_URL = 'https://data.jailbreakchangelogs.com/servers/regions/common'
 
 export interface CommonRegionsStats {
   total_servers: number

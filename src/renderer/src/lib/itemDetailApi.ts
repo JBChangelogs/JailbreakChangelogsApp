@@ -2,7 +2,7 @@ import type { Item } from '@shared/item'
 import type { ItemDupedUser, ItemHoarder, SuggestionsPage, ValueHistoryEntry } from '@shared/itemDetail'
 
 const API_BASE = 'https://api.jailbreakchangelogs.com'
-const INVENTORY_API_URL = 'https://inventories.jailbreakchangelogs.com'
+const INVENTORY_API_URL = 'https://data.jailbreakchangelogs.com'
 
 async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init)

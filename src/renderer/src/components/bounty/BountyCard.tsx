@@ -1,6 +1,6 @@
 import type { BountyData } from '@shared/bounty'
 
-const INVENTORY_API_URL = 'https://inventories.jailbreakchangelogs.com'
+const INVENTORY_API_URL = 'https://data.jailbreakchangelogs.com'
 
 function getAvatarUrl(userId: number): string {
   return `${INVENTORY_API_URL}/proxy/users/${userId}/avatar-headshot`

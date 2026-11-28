@@ -11,7 +11,7 @@ import type { RobberyData, ServerRegionData } from '@shared/robbery'
 import { parseCashValue } from '@renderer/lib/itemValueUtils'
 
 const API = 'https://api.jailbreakchangelogs.com'
-const INV = 'https://inventories.jailbreakchangelogs.com'
+const INV = 'https://data.jailbreakchangelogs.com'
 const now = Math.floor(Date.now() / 1000)
 
 // randomUUID only exists on HTTPS pages (Electron always has it), so the preview would die on plain HTTP.

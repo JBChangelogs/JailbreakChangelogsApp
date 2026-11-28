@@ -34,7 +34,7 @@ build/        Release and packaging scripts
 preview/      Browser preview of the app with mocked data
 ```
 
-The app talks to `api.jailbreakchangelogs.com` (the `/v2/` routes) and `inventories.jailbreakchangelogs.com`.
+The app talks to `api.jailbreakchangelogs.com` (the `/v2/` routes) and `data.jailbreakchangelogs.com`.
 
 ## Download
 

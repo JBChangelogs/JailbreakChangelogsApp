@@ -2,7 +2,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 
 const API = 'https://api.jailbreakchangelogs.com'
-const INV = 'https://inventories.jailbreakchangelogs.com'
+const INV = 'https://data.jailbreakchangelogs.com'
 
 // Discord usernames shown in the messages and trades scenes; the first is the signed-in account.
 const PEOPLE = ['jailbreakchangelogs', 'senchatf', 'truesmyke', 'kas_dev', 'pikachuwolverine', 'fliktem', 'turtletrevor123', 'aimnice123', 'panqz3']

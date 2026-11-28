@@ -1,4 +1,4 @@
-const INVENTORY_API_URL = 'https://inventories.jailbreakchangelogs.com'
+const INVENTORY_API_URL = 'https://data.jailbreakchangelogs.com'
 
 export const TRADE_HISTORY_PAGE_SIZE = 25
 

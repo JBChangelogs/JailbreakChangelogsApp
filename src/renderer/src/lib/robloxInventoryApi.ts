@@ -1,4 +1,4 @@
-const INVENTORY_API_URL = 'https://inventories.jailbreakchangelogs.com'
+const INVENTORY_API_URL = 'https://data.jailbreakchangelogs.com'
 
 interface RawInventoryEntry {
   id?: number | string

@@ -1,6 +1,6 @@
 import type { DupeFinderItem, DupeOwnerSearchResult, RobloxUserSummary } from '@shared/dupe'
 
-const INVENTORY_API_URL = 'https://inventories.jailbreakchangelogs.com'
+const INVENTORY_API_URL = 'https://data.jailbreakchangelogs.com'
 
 const OG_HIDDEN_TIRE_STICKERS: Record<string, string> = {
   '371668828': 'NoobFreak',

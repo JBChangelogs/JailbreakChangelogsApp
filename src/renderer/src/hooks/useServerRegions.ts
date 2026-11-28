@@ -1,7 +1,7 @@
 import { useCallback, useRef } from 'react'
 import type { ServerRegionData } from '@shared/robbery'
 
-const INVENTORY_API_URL = 'https://inventories.jailbreakchangelogs.com'
+const INVENTORY_API_URL = 'https://data.jailbreakchangelogs.com'
 
 export function useServerRegions(): {
   fetchRegionData: (regionIds: string[]) => Promise<Record<string, ServerRegionData | null>>

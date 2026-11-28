@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-const INVENTORY_WS_URL = 'wss://inventories.jailbreakchangelogs.com'
-const INVENTORY_API_URL = 'https://inventories.jailbreakchangelogs.com'
+const INVENTORY_WS_URL = 'wss://data.jailbreakchangelogs.com'
+const INVENTORY_API_URL = 'https://data.jailbreakchangelogs.com'
 
 const PING_MSG = JSON.stringify({ action: 'ping' })
 const MAX_RECONNECT_ATTEMPTS = 5

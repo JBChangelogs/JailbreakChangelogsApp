@@ -1,4 +1,4 @@
-const INVENTORY_HOST = 'inventories.jailbreakchangelogs.com'
+const INVENTORY_HOST = 'data.jailbreakchangelogs.com'
 const API_HOSTS = ['api.jailbreakchangelogs.com', INVENTORY_HOST]
 
 let inventoryToken: string | null = null

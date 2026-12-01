@@ -1,5 +1,8 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { SidebarHeader } from '@renderer/components/ui/sidebar-header'
+import { Switch } from '@renderer/components/ui/switch'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
+import type { PityScan } from '@shared/tradeScan'
 import {
   HYPERCHROME_CHANCE_DENOMINATORS,
   HYPERCHROME_PITY_BIG,
@@ -88,6 +91,22 @@ function loadState(): SavedState {
   }
 }
 
+export function applyPityScan({ color, pity }: PityScan): { name: string; robbery: string } | null {
+  const found = COLORS.find((c) => c.name === color)
+  if (!found) return null
+  const state = loadState()
+  const prev = state.colors[found.name]
+  if (state.mode === 'track' && state.selected === found.name && prev?.pity === pity) return null
+  try {
+    const colors = { ...state.colors, [found.name]: { level: prev?.level ?? 0, pity } }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, mode: 'track', selected: found.name, colors }))
+    window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEY }))
+  } catch {
+    return null
+  }
+  return prev?.pity === pity ? null : found
+}
+
 function sanitizeDecimal(raw: string): string {
   const cleaned = raw.replace(/[^0-9.]/g, '').replace(/^0+(?=\d)/, '')
   const dot = cleaned.indexOf('.')
@@ -129,6 +148,14 @@ export function PityCalculatorProvider({ children }: { children: React.ReactNode
     } catch {
     }
   }, [state])
+
+  useEffect(() => {
+    const onStorage = (e: StorageEvent): void => {
+      if (e.key === STORAGE_KEY) setState(loadState())
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
 
   const color = COLORS.find((c) => c.name === state.selected) ?? COLORS[0]
   const quick = state.mode === 'quick'
@@ -268,6 +295,11 @@ function Controls(): React.JSX.Element {
   const { selected, current, setLevel, setPity, small, setSmall, reset } = usePity()
   const [text, setText] = useState(current ? String(current.pity) : '')
   const tooHigh = Number(text) > 100
+
+  useEffect(() => {
+    if (current && current.pity !== (Number(text) || 0)) setText(String(current.pity))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current?.pity])
 
   const onText = (raw: string): void => {
     const value = sanitizeDecimal(raw)
@@ -506,6 +538,31 @@ function Reference(): React.JSX.Element {
   )
 }
 
+function AutoTrack(): React.JSX.Element | null {
+  const [pity, setPity] = useState<boolean | null>(null)
+  useEffect(() => {
+    void window.api.scanner.getAuto().then((s) => setPity(s.pity))
+  }, [])
+  if (window.api.platform === 'web') return null
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <label className="ml-auto flex cursor-pointer items-center gap-2 text-xs whitespace-nowrap text-secondary-text">
+          <Switch
+            checked={pity ?? false}
+            disabled={pity === null}
+            onCheckedChange={(v) => void window.api.scanner.setPityEnabled(v).then((s) => setPity(s.pity))}
+          />
+          Auto-track rolls
+        </label>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-60">
+        While you play Jailbreak, reads the bonus roll banner and updates that color&apos;s pity for you. Needs the scanner download.
+      </TooltipContent>
+    </Tooltip>
+  )
+}
+
 export function PityCalculatorScreen(): React.JSX.Element {
   const { selected } = usePity()
   return (
@@ -514,6 +571,7 @@ export function PityCalculatorScreen(): React.JSX.Element {
         <Jar name={selected.jar} className="h-6 w-6" />
         <h2 className="text-sm font-semibold text-primary-text">{selected.label}</h2>
         {selected.robbery && <span className="text-xs text-tertiary-text">from {selected.robbery}</span>}
+        <AutoTrack />
       </div>
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
         <Controls key={selected.key} />

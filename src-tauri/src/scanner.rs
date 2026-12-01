@@ -26,6 +26,18 @@ const OCR_IDLE_UNLOAD: Duration = Duration::from_secs(120);
 const OCR_LOAD_RETRY_DELAY: Duration = Duration::from_millis(500);
 const AUTO_SEARCH_INTERVAL: Duration = Duration::from_secs(1);
 const AUTO_LOCK_LOST_SCANS: u32 = 10;
+const PITY_PLACE_ID: &str = "606849621";
+const PITY_POLL: Duration = Duration::from_millis(500);
+const PITY_OCR_INTERVAL: Duration = Duration::from_secs(1);
+const PITY_REARM_AFTER: Duration = Duration::from_millis(1500);
+const PITY_MAX_ATTEMPTS: u32 = 3;
+#[cfg(windows)]
+const PITY_CROP_HALF_WIDTH: f64 = 0.35;
+#[cfg(windows)]
+const PITY_CROP_TOP: f64 = 0.03;
+#[cfg(windows)]
+const PITY_CROP_HEIGHT: f64 = 0.33;
+const PITY_GATE_FRACTION: f64 = 0.01;
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -41,12 +53,20 @@ pub struct ScanArea {
 pub struct AutoScanSettings {
     #[serde(default)]
     enabled: bool,
+    #[serde(default = "pity_default")]
+    pity: bool,
+}
+
+fn pity_default() -> bool {
+    true
 }
 
 static APP: OnceLock<AppHandle> = OnceLock::new();
 static SETTINGS: Mutex<Option<AutoScanSettings>> = Mutex::new(None);
 static PLACE_ID: Mutex<Option<String>> = Mutex::new(None);
 static AUTO_RUNNING: AtomicBool = AtomicBool::new(false);
+static PITY_RUNNING: AtomicBool = AtomicBool::new(false);
+static PITY_GENERATION: AtomicU64 = AtomicU64::new(0);
 static OVERLAY_OPEN: AtomicBool = AtomicBool::new(false);
 static AUTO_GENERATION: AtomicU64 = AtomicU64::new(0);
 static PICKING: AtomicBool = AtomicBool::new(false);
@@ -483,7 +503,7 @@ pub fn get_auto() -> AutoScanSettings {
         fs::read(data_dir().join("scanner.json"))
             .ok()
             .and_then(|b| serde_json::from_slice(&b).ok())
-            .unwrap_or(AutoScanSettings { enabled: false })
+            .unwrap_or(AutoScanSettings { enabled: false, pity: true })
     })
 }
 
@@ -493,11 +513,16 @@ fn save(next: AutoScanSettings) -> AutoScanSettings {
         eprintln!("[scanner] failed to save settings: {e}");
     }
     update_auto_scan();
+    update_pity_scan();
     next
 }
 
 pub fn set_auto_enabled(enabled: bool) -> AutoScanSettings {
-    save(AutoScanSettings { enabled })
+    save(AutoScanSettings { enabled, ..get_auto() })
+}
+
+pub fn set_pity_enabled(pity: bool) -> AutoScanSettings {
+    save(AutoScanSettings { pity, ..get_auto() })
 }
 
 fn fingerprint(image: &xcap::image::RgbaImage) -> Vec<u8> {
@@ -695,19 +720,99 @@ fn update_auto_scan() {
     });
 }
 
+#[cfg(windows)]
+fn capture_banner() -> Option<xcap::image::RgbaImage> {
+    let window = roblox_window()?;
+    if window.is_minimized().unwrap_or(true) || !window.is_focused().unwrap_or(false) {
+        return None;
+    }
+    let monitor = window.current_monitor().ok()?;
+    let (mw, mh) = (monitor.width().ok()? as f64, monitor.height().ok()? as f64);
+    let (ww, wh) = (window.width().ok()? as f64, window.height().ok()? as f64);
+    let wx = (window.x().ok()? - monitor.x().ok()?) as f64;
+    let wy = (window.y().ok()? - monitor.y().ok()?) as f64;
+    let x = (wx + ww / 2.0 - wh * PITY_CROP_HALF_WIDTH).max(0.0);
+    let y = (wy + wh * PITY_CROP_TOP).max(0.0);
+    let w = (wh * PITY_CROP_HALF_WIDTH * 2.0).min(mw - x);
+    let h = (wh * PITY_CROP_HEIGHT).min(mh - y);
+    if w < 1.0 || h < 1.0 {
+        return None;
+    }
+    monitor.capture_region(x as u32, y as u32, w as u32, h as u32).ok()
+}
+
+#[cfg(not(windows))]
+fn capture_banner() -> Option<xcap::image::RgbaImage> {
+    None
+}
+
+fn has_banner(image: &xcap::image::RgbaImage) -> bool {
+    let lilac = image
+        .pixels()
+        .filter(|p| {
+            let (r, g, b) = (p.0[0] as i32, p.0[1] as i32, p.0[2] as i32);
+            r > 170 && b > 220 && (91..200).contains(&g) && b - g > 50 && r - g > 30
+        })
+        .count();
+    lilac as f64 >= image.width() as f64 * image.height() as f64 * PITY_GATE_FRACTION
+}
+
+fn update_pity_scan() {
+    let should_run = cfg!(windows)
+        && get_auto().pity
+        && !OVERLAY_OPEN.load(Ordering::SeqCst)
+        && PLACE_ID.lock().unwrap().as_deref() == Some(PITY_PLACE_ID);
+    if should_run == PITY_RUNNING.swap(should_run, Ordering::SeqCst) {
+        return;
+    }
+    let generation = PITY_GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
+    if !should_run {
+        return;
+    }
+    let Some(app) = APP.get().cloned() else { return };
+    tauri::async_runtime::spawn(async move {
+        let mut attempts = 0;
+        let mut last_ocr: Option<Instant> = None;
+        let mut gone_since: Option<Instant> = None;
+        while PITY_GENERATION.load(Ordering::SeqCst) == generation {
+            tokio::time::sleep(PITY_POLL).await;
+            let Some(crop) = tauri::async_runtime::spawn_blocking(capture_banner).await.ok().flatten() else { continue };
+            if !has_banner(&crop) {
+                if gone_since.get_or_insert_with(Instant::now).elapsed() >= PITY_REARM_AFTER {
+                    attempts = 0;
+                }
+                continue;
+            }
+            gone_since = None;
+            if attempts >= PITY_MAX_ATTEMPTS || last_ocr.is_some_and(|t| t.elapsed() < PITY_OCR_INTERVAL) {
+                continue;
+            }
+            attempts += 1;
+            last_ocr = Some(Instant::now());
+            let result = run_ocr(crop).await;
+            if result["ok"] == true {
+                let _ = app.emit("pity:scan", &result["detections"]);
+            }
+        }
+    });
+}
+
 pub fn init(app: &AppHandle) {
     let _ = APP.set(app.clone());
     update_auto_scan();
+    update_pity_scan();
 }
 
 pub fn set_overlay_open(open: bool) {
     OVERLAY_OPEN.store(open, Ordering::SeqCst);
     update_auto_scan();
+    update_pity_scan();
 }
 
 pub fn set_roblox_place(place_id: Option<String>) {
     *PLACE_ID.lock().unwrap() = place_id;
     update_auto_scan();
+    update_pity_scan();
 }
 
 #[cfg(test)]
@@ -720,7 +825,17 @@ mod tests {
             serde_json::from_str(r#"{"enabled":true,"area":{"displayId":2528732444,"x":10,"y":20.5,"width":300,"height":200}}"#).unwrap();
         assert!(s.enabled);
         let empty: AutoScanSettings = serde_json::from_str("{}").unwrap();
-        assert!(!empty.enabled);
+        assert!(!empty.enabled && empty.pity);
+    }
+
+    #[test]
+    fn spots_the_pity_banner_by_its_colour() {
+        let mut image = xcap::image::RgbaImage::from_pixel(100, 100, xcap::image::Rgba([20, 20, 20, 255]));
+        assert!(!has_banner(&image));
+        for x in 0..100 {
+            image.put_pixel(x, 0, xcap::image::Rgba([203, 145, 234, 255]));
+        }
+        assert!(has_banner(&image));
     }
 
     #[test]

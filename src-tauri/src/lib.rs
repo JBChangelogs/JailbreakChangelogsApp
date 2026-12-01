@@ -618,6 +618,11 @@ fn scanner_set_auto_enabled(enabled: bool) -> scanner::AutoScanSettings {
     scanner::set_auto_enabled(enabled)
 }
 
+#[tauri::command]
+fn scanner_set_pity_enabled(enabled: bool) -> scanner::AutoScanSettings {
+    scanner::set_pity_enabled(enabled)
+}
+
 #[derive(Deserialize)]
 struct PickedRect {
     x: f64,
@@ -882,6 +887,7 @@ pub fn run() {
             scanner_snip,
             scanner_get_auto,
             scanner_set_auto_enabled,
+            scanner_set_pity_enabled,
             scanner_pick_done,
             overlay_get_shortcut,
             overlay_set_shortcut,

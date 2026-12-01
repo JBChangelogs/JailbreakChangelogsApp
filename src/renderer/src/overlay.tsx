@@ -35,7 +35,7 @@ import { RobberySidebarFilters } from './components/robbery/RobberySidebarFilter
 import { BountyTrackerScreen } from './components/bounty/BountyTrackerScreen'
 import { BountySidebarFilters } from './components/bounty/BountySidebarFilters'
 import type { TrackerView } from './components/tracker/TrackerViewSwitcher'
-import { PityCalculatorProvider, PityCalculatorScreen, PityCalculatorSidebar } from './components/hyperchrome/PityCalculator'
+import { applyPityScan, PityCalculatorProvider, PityCalculatorScreen, PityCalculatorSidebar } from './components/hyperchrome/PityCalculator'
 import { PrivateServersProvider, PrivateServersScreen, PrivateServersSidebar } from './components/servers/PrivateServers'
 import { useItems } from './hooks/useItems'
 import { formatFullValue, getDemandColor, getItemImagePath, getTrendColor, handleImageError, parseCashValue } from './lib/itemValueUtils'
@@ -48,7 +48,7 @@ import { useUnreadCount } from './hooks/useUnreadCount'
 import { ConversationList } from './components/messages/ConversationList'
 import { ConversationThread } from './components/messages/ConversationThread'
 import { Tooltip, TooltipContent, TooltipTrigger } from './components/ui/tooltip'
-import { parseTradeScan, SCAN_TUNING, type ScannedItem, type ScanResponse } from '@shared/tradeScan'
+import { parsePityScan, parseTradeScan, SCAN_TUNING, type ScannedItem, type ScanResponse } from '@shared/tradeScan'
 import type { Item } from '@shared/item'
 import iconUrl from './assets/icon.png'
 import './assets/main.css'
@@ -161,6 +161,17 @@ function useTrade(items: Item[]): { trade: Trade | null; status: string | null }
   }, [])
 
   return { trade, status }
+}
+
+function usePityScan(): void {
+  useEffect(() => {
+    const off = listen<ScanResponse>('scanner:auto-result', ({ payload }) => {
+      if (!payload.ok) return
+      const scan = parsePityScan(payload.detections)
+      if (scan) applyPityScan(scan)
+    })
+    return () => void off.then((f) => f())
+  }, [])
 }
 
 function useWindowOrigin(): { x: number; y: number } {
@@ -622,6 +633,7 @@ function Overlay(): React.JSX.Element {
   const { items } = useItems()
   const byId = new Map(items.map((i) => [i.id, i]))
   const { trade, status } = useTrade(items)
+  usePityScan()
   const { time, date } = useClock()
   const { unread } = useUnreadCount()
   const [shortcut, setShortcut] = useState<string | null>(null)

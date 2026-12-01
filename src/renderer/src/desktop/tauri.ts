@@ -72,7 +72,9 @@ const api: DesktopApi = {
     snip: () => invoke('scanner_snip'),
     getAuto: () => invoke('scanner_get_auto'),
     setAutoEnabled: (enabled) => invoke('scanner_set_auto_enabled', { enabled }),
-    onAutoResult: (callback) => subscribe('scanner:auto-result', callback)
+    onAutoResult: (callback) => subscribe('scanner:auto-result', callback),
+    setPityEnabled: (enabled) => invoke('scanner_set_pity_enabled', { enabled }),
+    onPityScan: (callback) => subscribe('pity:scan', callback)
   },
   setUnread: (kind, count) => fireAndForget('app_set_unread', { kind, count }),
   closeToTray: {

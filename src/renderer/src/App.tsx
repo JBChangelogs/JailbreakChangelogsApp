@@ -19,6 +19,7 @@ import { useNotificationToasts } from '@renderer/hooks/useNotificationToasts'
 import { useDesktopNotificationClicks } from '@renderer/hooks/useDesktopNotificationClicks'
 import { useRobloxPresence } from '@renderer/hooks/useRobloxPresence'
 import { useRealtimeUpdates } from '@renderer/hooks/useRealtimeUpdates'
+import { usePityTracking } from '@renderer/hooks/usePityTracking'
 
 const TRANSITION_SPLASH_MS = 550
 const TRANSITION_FADE_MS = 450
@@ -36,6 +37,7 @@ function App(): React.JSX.Element {
   const [friendsOpen, setFriendsOpen] = useState(false)
   useDesktopNotificationClicks()
   useRobloxPresence()
+  usePityTracking()
   useRealtimeUpdates()
   const prevStatusRef = useRef(status)
   const [showTransitionSplash, setShowTransitionSplash] = useState(false)

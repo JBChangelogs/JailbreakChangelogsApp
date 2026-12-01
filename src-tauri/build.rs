@@ -16,6 +16,7 @@ const COMMANDS: &[&str] = &[
     "scanner_snip",
     "scanner_get_auto",
     "scanner_set_auto_enabled",
+    "scanner_set_pity_enabled",
     "scanner_pick_done",
     "overlay_get_shortcut",
     "overlay_set_shortcut",

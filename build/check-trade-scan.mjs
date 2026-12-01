@@ -66,4 +66,20 @@ assert.throws(
 // Lowercase names never pair; skipped categories never match.
 assert.deepEqual(parseTradeScan([det('Vehicle', 100, 100), det('torpedo', 100, 125)], 1000, catalog).offering, [])
 
+
+// Pity banner, as read from a real bonus roll (OCR reads "TO" as "T0").
+import { parsePityScan } from '../src/shared/tradeScan.ts'
+const pityDet = (text, conf = 0.97) => ({ x0: 0, y0: 0, x1: 1, y1: 1, text, conf })
+assert.deepEqual(
+  parsePityScan([pityDet('JEWELRY STORE ROBBERY BONUS ROLL'), pityDet('CASH'), pityDet('100.1% T0 GUARANTEED HYPERCHROME')]),
+  { color: 'HyperDiamond', pity: 100 }
+)
+assert.deepEqual(parsePityScan([pityDet('POWER PLANT ROBBERY BONUS ROLL'), pityDet('42.5% TO GUARANTEED HYPERCHROME')]), {
+  color: 'HyperPurple',
+  pity: 42.5
+})
+assert.equal(parsePityScan([pityDet('JEWELRY STORE ROBBERY BONUS ROLL')]), null)
+assert.equal(parsePityScan([pityDet('BANK TRUCK ROBBERY BONUS ROLL'), pityDet('50% TO GUARANTEED HYPERCHROME')]), null)
+assert.equal(parsePityScan([pityDet('Robbery Success: $500'), pityDet('100.1% TO GUARANTEED HYPERCHROME', 0.3)]), null)
+
 console.log('trade scan checks passed')

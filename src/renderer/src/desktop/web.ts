@@ -94,9 +94,11 @@ function makeApi(nativeFetch: typeof fetch): DesktopApi {
       install: async () => ({ available: false, reason: 'Trade scanning is only available in the desktop app.' }),
       onInstallProgress: none,
       snip: async () => null,
-      getAuto: async () => ({ enabled: false }),
-      setAutoEnabled: async () => ({ enabled: false }),
-      onAutoResult: none
+      getAuto: async () => ({ enabled: false, pity: false }),
+      setAutoEnabled: async () => ({ enabled: false, pity: false }),
+      onAutoResult: none,
+      setPityEnabled: async () => ({ enabled: false, pity: false }),
+      onPityScan: none
     },
     overlay: { getShortcut: async () => null, setShortcut: async () => null },
     setUnread: noop,

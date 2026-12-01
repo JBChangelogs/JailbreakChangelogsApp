@@ -1,4 +1,4 @@
-import type { AutoScanSettings, ScannerStatus, ScanResponse } from './tradeScan'
+import type { AutoScanSettings, OcrDetection, ScannerStatus, ScanResponse } from './tradeScan'
 import type { RichPresencePreferenceKey } from './richPresence'
 
 export type UpdateSource = 'startup' | 'poll'
@@ -73,6 +73,8 @@ export interface DesktopApi {
     getAuto: () => Promise<AutoScanSettings>
     setAutoEnabled: (enabled: boolean) => Promise<AutoScanSettings>
     onAutoResult: (callback: (result: ScanResponse) => void) => () => void
+    setPityEnabled: (enabled: boolean) => Promise<AutoScanSettings>
+    onPityScan: (callback: (detections: OcrDetection[]) => void) => () => void
   }
   setUnread: (kind: 'messages' | 'notifications', count: number) => void
   closeToTray: {

@@ -81,6 +81,7 @@ export type ScanResponse =
 
 export interface AutoScanSettings {
   enabled: boolean
+  pity: boolean
 }
 
 export interface ScanCatalogItem {
@@ -297,4 +298,41 @@ export function parseTradeScan(
   })
 
   return result
+}
+
+const PITY_ROBBERIES: readonly (readonly [string, string])[] = [
+  ['tomb', 'HyperRed'],
+  ['museum', 'HyperOrange'],
+  ['cargo train', 'HyperYellow'],
+  ['passenger train', 'HyperYellow'],
+  ['rising city bank', 'HyperGreen'],
+  ['bank', 'HyperGreen'],
+  ['jewelry store', 'HyperDiamond'],
+  ['cargo plane', 'HyperBlue'],
+  ['power plant', 'HyperPurple'],
+  ['crown jewel', 'HyperPink'],
+  ['casino', 'HyperPink']
+]
+
+export interface PityScan {
+  color: string
+  pity: number
+}
+
+export function parsePityScan(detections: OcrDetection[]): PityScan | null {
+  let color: string | null = null
+  let pity: number | null = null
+  for (const d of detections) {
+    if (d.conf < 0.5) continue
+    const text = d.text.trim().toLowerCase()
+    const title = /^(.+?)\s+robbery\s+bonus\s+roll$/.exec(text)
+    if (title) {
+      const best = bestMatch(title[1], PITY_ROBBERIES.map(([name]) => name))
+      if (best.score >= 75) color = PITY_ROBBERIES.find(([name]) => name === best.choice)?.[1] ?? null
+      continue
+    }
+    const line = /^(\d{1,3}(?:[.,]\d)?)\s*%\s*(.+)$/.exec(text)
+    if (line && fuzzRatio(line[2], 'to guaranteed hyperchrome') >= 70) pity = Math.min(Number(line[1].replace(',', '.')), 100)
+  }
+  return color && pity !== null ? { color, pity } : null
 }

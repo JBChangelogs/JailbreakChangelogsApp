@@ -60,5 +60,15 @@ export const accountApi = {
     if (res.status === 403) throw new Error('Custom accent colors need a supporter tier.')
     if (res.status === 429) throw new Error('Too many color changes. Try again in a minute.')
     throw new Error(extractError(await res.json().catch(() => null), res.status, 'Failed to save accent color.'))
+  },
+  saveUnderglow: async (token: string, color: string | null): Promise<void> => {
+    const res = await fetch(`${API_BASE}/v2/users/me/underglow`, {
+      method: color ? 'PUT' : 'DELETE',
+      headers: { Authorization: token, ...(color ? { 'Content-Type': 'application/json' } : {}) },
+      body: color ? JSON.stringify({ color }) : undefined
+    })
+    if (res.ok) return
+    if (res.status === 403) throw new Error('Underglow needs a supporter tier.')
+    throw new Error(extractError(await res.json().catch(() => null), res.status, 'Failed to save underglow.'))
   }
 }

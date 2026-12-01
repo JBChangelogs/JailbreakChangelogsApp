@@ -16,7 +16,9 @@ import {
   isProfilePrivate,
   profileAccent,
   profileBackground,
-  profileBanner
+  profileBanner,
+  profileUnderglow,
+  underglowShadow
 } from '@renderer/lib/profileLook'
 import type { UserProfile } from '@shared/user'
 
@@ -135,6 +137,7 @@ export function UserProfilePopover({ userId, profile, side = 'right', children }
   const showPresence = displayProfile && !isPrivate && !hidesPresence(displayProfile)
   const accent = displayProfile ? profileAccent(displayProfile) : null
   const background = displayProfile ? profileBackground(displayProfile) : null
+  const underglow = displayProfile && !isPrivate ? profileUnderglow(displayProfile) : null
   const cardColor = accent ? 'bg-secondary-bg' : background ? '' : 'bg-primary-bg'
   const isOwn = currentUser?.id === userId
 
@@ -151,7 +154,7 @@ export function UserProfilePopover({ userId, profile, side = 'right', children }
         collisionPadding={12}
         className="relative isolate w-80 overflow-hidden rounded-2xl p-0"
         data-accent-cards={accent?.style}
-        style={accent ? accentCardTheme(accent) : undefined}
+        style={{ ...(accent ? accentCardTheme(accent) : {}), ...(underglow && { boxShadow: underglowShadow(underglow) }) }}
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
         {!displayProfile ? (

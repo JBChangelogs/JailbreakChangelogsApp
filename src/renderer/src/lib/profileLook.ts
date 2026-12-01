@@ -75,6 +75,13 @@ export function profileAccent(profile: UserProfile): Accent | null {
   return { color, gradient: accentColorToHex(profile.accent_gradient), style: toAccentStyle(profile.accent_style) }
 }
 
+export const profileUnderglow = (profile: UserProfile): string | null => accentColorToHex(profile.underglow)
+
+// A soft glow weighted below the card. The site's negative spread shrinks the shadow's rounded rect, so
+// corners and the top edge lose the glow; a centered ring plus a lower one follows every corner.
+export const underglowShadow = (color: string): string =>
+  `0 0 32px 2px color-mix(in srgb, ${color} 38%, transparent), 0 16px 48px -4px color-mix(in srgb, ${color} 50%, transparent)`
+
 export function profileBackground(profile: UserProfile): string | null {
   return settingOn(profile, 'custom_background') && profile.custom_background ? profile.custom_background : null
 }

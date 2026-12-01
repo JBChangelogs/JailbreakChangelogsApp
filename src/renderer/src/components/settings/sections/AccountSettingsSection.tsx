@@ -1,7 +1,7 @@
 import { useAccountSettings } from '@renderer/hooks/useAccountSettings'
 import { CategorySettingsList } from './CategorySettingsList'
 import { ProfilePreviewSection } from './ProfilePreviewSection'
-import { AccentColorSetting, BackgroundButton } from './AppearanceSettings'
+import { AccentAndUnderglowSettings, BackgroundButton } from './AppearanceSettings'
 import { SettingsPageLayout } from '@renderer/components/settings/SettingsCard'
 
 const SHOWN_ELSEWHERE = new Set(['hide_roblox_activity', 'custom_avatar', 'custom_banner'])
@@ -21,10 +21,11 @@ export function AccountSettingsSection(): React.JSX.Element {
         toggle={(name, next) => void toggle(name, next)}
         categoryFilter={(name) => name.toLowerCase() !== 'privacy'}
         excludeSettings={SHOWN_ELSEWHERE}
-        renderBefore={(name) => name === 'custom_background' && <AccentColorSetting />}
+        renderBefore={(name) => name === 'custom_background' && <AccentAndUnderglowSettings />}
         renderAction={(name) => (name === 'custom_background' ? <BackgroundButton /> : undefined)}
         renderEnd={(category, names) =>
-          category.toLowerCase() === 'appearance' && !names.includes('custom_background') && <AccentColorSetting />
+          category.toLowerCase() === 'appearance' &&
+          !names.includes('custom_background') && <AccentAndUnderglowSettings />
         }
       />
     </SettingsPageLayout>

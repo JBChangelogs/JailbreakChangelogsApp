@@ -55,5 +55,6 @@ export interface UserProfile {
   custom_accent_color?: number | string | null
   accent_gradient?: number | string | null
   accent_style?: string | null
+  underglow?: number | string | null
   custom_background?: string | null
 }

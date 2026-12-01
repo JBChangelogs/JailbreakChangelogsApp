@@ -15,6 +15,8 @@ import {
 import { showToast } from '@renderer/lib/toast'
 import { Button } from '@renderer/components/ui/button'
 import { ColorSwatch } from '@renderer/components/ui/color-picker'
+import { Switch } from '@renderer/components/ui/switch'
+import { usersApi } from '@renderer/lib/usersApi'
 import { Tabs } from '@renderer/components/ui/tabs'
 
 const DEFAULT_COLOR = '#2462cd'
@@ -242,6 +244,122 @@ export function AccentColorSetting(): React.JSX.Element {
           ))}
         </div>
       </fieldset>
+    </div>
+  )
+}
+
+function useUnderglow(): { color: string | null; setDraft: (color: string) => void; turnOff: () => void } {
+  const { token } = useAuth()
+  const { user } = useCurrentUser()
+  const [saved, setSaved] = useState<string | null>(null)
+  const [draft, setDraft] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!token || !user) return
+    usersApi
+      .get(token, user.id)
+      .then((profile) => setSaved(accentColorToHex(profile.underglow)))
+      .catch(() => {})
+  }, [token, user?.id])
+
+  useEffect(() => {
+    if (!draft || !token) return
+    const value = draft
+    const timer = setTimeout(() => {
+      if (value === saved) return setDraft(null)
+      accountApi
+        .saveUnderglow(token, value)
+        .then(() => setSaved(value))
+        .catch((err: unknown) => showToast("Couldn't save underglow", { description: errorMessage(err) }))
+        .finally(() => setDraft((current) => (current === value ? null : current)))
+    }, SAVE_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [draft, token])
+
+  const turnOff = (): void => {
+    if (!token) return
+    setDraft(null)
+    accountApi
+      .saveUnderglow(token, null)
+      .then(() => setSaved(null))
+      .catch((err: unknown) => showToast("Couldn't turn off underglow", { description: errorMessage(err) }))
+  }
+
+  return { color: draft ?? saved, setDraft, turnOff }
+}
+
+export function UnderglowSetting(): React.JSX.Element {
+  const { token } = useAuth()
+  const { user } = useCurrentUser()
+  const { color, setDraft, turnOff } = useUnderglow()
+  const tier = user?.premiumtype ?? 0
+  const canEdit = (): boolean => {
+    if (tier >= 1 && tier <= 3) return true
+    showToast('Underglow needs a supporter tier', {
+      description: 'Become a supporter on the website to add a glow under your profile cards.'
+    })
+    return false
+  }
+  const matchAccent = async (): Promise<void> => {
+    if (!token || !canEdit()) return
+    const custom = await accountApi.accentColor(token).catch(() => null)
+    const accent = custom?.color ?? accentColorToHex(user?.accent_color)
+    if (!accent) return
+    setDraft(accent)
+    showToast('Underglow now matches your accent color')
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h3 className="text-base font-medium text-primary-text">Underglow</h3>
+          <p className="mt-1 text-sm text-secondary-text">
+            A soft colored glow under your profile cards.
+            {color && (
+              <>
+                {' '}
+                <button
+                  type="button"
+                  onClick={() => void matchAccent()}
+                  className="text-link underline-offset-4 hover:text-link-hover hover:underline"
+                >
+                  Match accent color
+                </button>
+              </>
+            )}
+          </p>
+        </div>
+        <Switch
+          aria-label="Underglow"
+          checked={!!color}
+          onCheckedChange={(on) => {
+            if (!on) turnOff()
+            else if (canEdit()) setDraft(accentColorToHex(user?.accent_color) ?? DEFAULT_COLOR)
+          }}
+        />
+      </div>
+      {color && (
+        <div className="flex items-center gap-2 rounded-xl border border-border-card bg-tertiary-bg p-2">
+          <ColorSwatch label="Color" value={color} onChange={setDraft} canOpen={canEdit} />
+          <div
+            aria-hidden
+            className="h-11 min-w-0 flex-1 rounded-lg border border-border-card bg-secondary-bg"
+            style={{
+              backgroundImage: `radial-gradient(ellipse 60% 120% at 50% 110%, color-mix(in srgb, ${color} 80%, transparent), transparent 70%)`
+            }}
+          />
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function AccentAndUnderglowSettings(): React.JSX.Element {
+  return (
+    <div className="space-y-8">
+      <AccentColorSetting />
+      <UnderglowSetting />
     </div>
   )
 }

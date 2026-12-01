@@ -351,6 +351,7 @@ const bridge: Record<string, unknown> = {
   'auth.getToken': async () => 'preview',
   takePendingProtocolUrls: async () => (params.get('invite') ? [`jailbreakchangelogs://invite/${params.get('invite')}`] : []),
   'window.isMaximized': async () => false,
+  setUnread: () => undefined,
   'scanner.status': async () => ({ available: true, provider: 'preview' }),
   'scanner.getAuto': async () => ({ enabled: autoEnabled, pity: true }),
   'scanner.setAutoEnabled': async (enabled: boolean) => {

@@ -61,6 +61,7 @@ localStorage.setItem('jbcl:tabs', JSON.stringify({ tabs, activeId: tabs.find((t)
 localStorage.setItem('jbcl:navigation-mode', params.get('nav') === 'simple' ? 'simple' : 'tabs')
 localStorage.setItem('jbcl:restore-tabs', 'auto')
 localStorage.setItem('jbcl:tabs-notice', 'false')
+localStorage.setItem('jbcl:overlay-notice', 'false')
 
 /* ---------- Example data ---------- */
 

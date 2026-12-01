@@ -352,10 +352,10 @@ const bridge: Record<string, unknown> = {
   takePendingProtocolUrls: async () => (params.get('invite') ? [`jailbreakchangelogs://invite/${params.get('invite')}`] : []),
   'window.isMaximized': async () => false,
   'scanner.status': async () => ({ available: true, provider: 'preview' }),
-  'scanner.getAuto': async () => ({ enabled: autoEnabled }),
+  'scanner.getAuto': async () => ({ enabled: autoEnabled, pity: true }),
   'scanner.setAutoEnabled': async (enabled: boolean) => {
     autoEnabled = enabled
-    return { enabled }
+    return { enabled, pity: true }
   },
   'scanner.snip': () => new Promise<ScanResponse>((resolve) => (finishSnip = resolve)),
   'analytics.isEnabled': async () => false
@@ -417,6 +417,7 @@ export const preview = {
     finishSnip?.(scanOf(TOP_CARDS))
     finishSnip = null
   },
+  pityScan: (detections: unknown[]) => subscribers.get('scanner.onPityScan')?.forEach((cb) => cb(detections)),
   autoScan: (count: number) =>
     subscribers.get('scanner.onAutoResult')?.forEach((cb) => cb(scanOf(TOP_CARDS.slice(0, count))))
 }

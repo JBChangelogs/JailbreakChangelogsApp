@@ -57,6 +57,14 @@ export function notesSince(notes: string, currentVersion: string | undefined): s
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
   {
+    version: '0.11.0',
+    date: '2026-12-01',
+    added: [
+      "HyperChrome pity tracking on Windows: while you play Jailbreak, the app reads the bonus roll banner and updates that color's pity for you. You get a notification, and clicking it opens the overlay on the pity tracker. It uses the scanner download, and you can turn it off with Auto-track rolls on the Pity screen",
+      'Underglow for your profile, in Profile settings and on profile cards, like on the website'
+    ]
+  },
+  {
     version: '0.10.4',
     date: '2026-11-28',
     changed: ['Inventories, dupes, trade history and the server trackers load from our new data server']

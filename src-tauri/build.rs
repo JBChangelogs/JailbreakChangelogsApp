@@ -21,6 +21,7 @@ const COMMANDS: &[&str] = &[
     "overlay_get_shortcut",
     "overlay_set_shortcut",
     "overlay_hide",
+    "overlay_take_feature",
     "autostart_get",
     "autostart_set",
     "close_to_tray_get",

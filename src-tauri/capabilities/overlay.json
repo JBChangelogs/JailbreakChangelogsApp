@@ -8,6 +8,7 @@
     "core:event:allow-listen",
     "core:event:allow-unlisten",
     "core:window:allow-outer-position",
-    "allow-overlay-hide"
+    "allow-overlay-hide",
+    "allow-overlay-take-feature"
   ]
 }

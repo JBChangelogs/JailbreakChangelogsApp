@@ -619,6 +619,11 @@ fn scanner_set_auto_enabled(enabled: bool) -> scanner::AutoScanSettings {
 }
 
 #[tauri::command]
+fn overlay_take_feature() -> Option<String> {
+    overlay::take_requested_feature()
+}
+
+#[tauri::command]
 fn scanner_set_pity_enabled(enabled: bool) -> scanner::AutoScanSettings {
     scanner::set_pity_enabled(enabled)
 }
@@ -888,6 +893,7 @@ pub fn run() {
             scanner_get_auto,
             scanner_set_auto_enabled,
             scanner_set_pity_enabled,
+            overlay_take_feature,
             scanner_pick_done,
             overlay_get_shortcut,
             overlay_set_shortcut,

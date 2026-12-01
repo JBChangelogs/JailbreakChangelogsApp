@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-overlay-take-feature"
+description = "Enables the overlay_take_feature command without any pre-configured scope."
+commands.allow = ["overlay_take_feature"]
+
+[[permission]]
+identifier = "deny-overlay-take-feature"
+description = "Denies the overlay_take_feature command without any pre-configured scope."
+commands.deny = ["overlay_take_feature"]

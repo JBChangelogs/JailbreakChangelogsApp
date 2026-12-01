@@ -2,6 +2,8 @@ use std::path::Path;
 
 use tauri::{AppHandle, Emitter};
 
+const PITY_NOTICE_ID: &str = "pity-tracked";
+
 #[cfg(windows)]
 pub fn register_windows_toast_identity(aumid: &str, icon: &Path) {
     use std::os::windows::process::CommandExt;
@@ -37,6 +39,10 @@ pub fn show(app: &AppHandle, id: String, title: &str, body: Option<&str>, icon: 
         match n.show() {
             Ok(handle) => handle.wait_for_action(|action| {
                 if action == "__closed" {
+                    return;
+                }
+                if id == PITY_NOTICE_ID {
+                    crate::overlay::open_feature(&app, "pity");
                     return;
                 }
                 crate::focus_main(&app);

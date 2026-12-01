@@ -11,6 +11,16 @@ const LABEL: &str = "overlay";
 const DEFAULT_SHORTCUT: &str = "Alt+Backquote";
 
 static SHORTCUT: Mutex<Option<Option<String>>> = Mutex::new(None);
+static REQUESTED_FEATURE: Mutex<Option<String>> = Mutex::new(None);
+
+pub fn take_requested_feature() -> Option<String> {
+    REQUESTED_FEATURE.lock().unwrap().take()
+}
+
+pub fn open_feature(app: &AppHandle, feature: &str) {
+    *REQUESTED_FEATURE.lock().unwrap() = Some(feature.to_string());
+    show(app, app.get_webview_window(LABEL));
+}
 
 pub fn shortcut() -> Option<String> {
     SHORTCUT

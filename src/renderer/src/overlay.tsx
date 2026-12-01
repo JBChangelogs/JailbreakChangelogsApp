@@ -660,6 +660,19 @@ function Overlay(): React.JSX.Element {
     setWindows((ws) => [...ws, { type, x: (window.innerWidth - w) / 2 + offset, y: TOP_BAR + 16 + offset, w, h, z: topZ + 1 }])
   }
 
+  const openRef = useRef(openFeature)
+  openRef.current = openFeature
+  useEffect(() => {
+    const takeRequested = (): void =>
+      void invoke<string | null>('overlay_take_feature').then((name) => {
+        const type = FEATURES.find((f) => f === name)
+        if (type) openRef.current(type)
+      })
+    takeRequested()
+    window.addEventListener('focus', takeRequested)
+    return () => window.removeEventListener('focus', takeRequested)
+  }, [])
+
   const toggleFeature = (type: Feature): void => {
     if (windows.some((w) => w.type === type)) setWindows((ws) => ws.filter((w) => w.type !== type))
     else openFeature(type)

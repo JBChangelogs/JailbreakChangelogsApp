@@ -11,9 +11,13 @@ const TRADE_USER = { username: 'reysar123', id: '120276120' }
 const TRADE_PAGE = 24
 
 async function get(url, init) {
-  const res = await fetch(url, init)
-  if (!res.ok) throw new Error(`${res.status} ${url}`)
-  return res.json()
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(url, init)
+    if (res.ok) return res.json()
+    if (res.status !== 429 || attempt === 5) throw new Error(`${res.status} ${url}`)
+    const wait = Number(res.headers.get('retry-after')) || 2 ** attempt
+    await new Promise((resolve) => setTimeout(resolve, wait * 1000))
+  }
 }
 
 // Same fields the app asks for, read from its source so the two can't drift.
@@ -41,9 +45,10 @@ const busiestDay = Object.entries(activity.days).sort((a, b) => b[1] - a[1])[0]?
 const dayUrl = `${tradesUrl}/day?date=${busiestDay}&nocache=false`
 const day = busiestDay ? await get(dayUrl) : { completed: [], pending: [] }
 const shownTrades = [...new Map([...trades.completed, ...trades.pending, ...day.completed, ...day.pending].map((t) => [t.trade_id, t])).values()]
-const tradeDetails = await Promise.all(
-  shownTrades.map(async (t) => [`${INV}/trades/${t.trade_id}`, await get(`${INV}/trades/${t.trade_id}?nocache=false`)])
-)
+const tradeDetails = []
+for (const t of shownTrades) {
+  tradeDetails.push([`${INV}/trades/${t.trade_id}`, await get(`${INV}/trades/${t.trade_id}?nocache=false`)])
+}
 const partnerIds = [...new Set(shownTrades.map((t) => Number(t.counterparty_user_id)))]
 
 const snapshot = {

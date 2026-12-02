@@ -4,10 +4,10 @@ import { Button } from '@renderer/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@renderer/components/ui/dialog'
 import { Kbd } from '@renderer/components/ui/kbd'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
-import { formatFullValue } from '@renderer/lib/itemValueUtils'
+import { formatFullValue, getItemImagePath, handleImageError } from '@renderer/lib/itemValueUtils'
 import { showToast } from '@renderer/lib/toast'
 import { totalCount, type TradeItemDraft } from '@renderer/lib/tradeItemDraft'
-import { keyOf, TradeSidePanel, type DragState } from './TradeSidePanel'
+import { TradeSidePanel, type DragState } from './TradeSidePanel'
 import { ScanControls } from './ScanControls'
 
 function SvgIcon({ d, className }: { d: string; className?: string }): React.JSX.Element {
@@ -274,8 +274,32 @@ function ShareButton(): React.JSX.Element {
   )
 }
 
+function DragGhost({ drag }: { drag: NonNullable<DragState> }): React.JSX.Element {
+  const removing = drag.over === null
+  return (
+    <>
+      <div
+        className={`pointer-events-none fixed z-50 w-28 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-lg border bg-secondary-bg shadow-xl ${removing ? 'border-status-error' : 'border-border-card'}`}
+        style={{ left: drag.x, top: drag.y }}
+      >
+        <img
+          src={getItemImagePath(drag.draft.type, drag.draft.name)}
+          alt=""
+          onError={handleImageError}
+          className={`h-16 w-full object-cover ${removing ? 'opacity-50' : ''}`}
+        />
+        <p className={`truncate px-2 py-1 text-[11px] font-medium ${removing ? 'text-status-error' : 'text-primary-text'}`}>
+          {removing ? 'Remove' : drag.draft.name}
+        </p>
+      </div>
+      <div className="pointer-events-none fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-xl border border-border-card bg-secondary-bg/90 px-3 py-2.5 text-xs text-secondary-text shadow-lg backdrop-blur-xl">
+        Drop on the other side to move it, or anywhere else to remove it. Esc to cancel.
+      </div>
+    </>
+  )
+}
+
 export function CalculatorScreen(): React.JSX.Element {
-  const { composer } = useCalculator()
   const [drag, setDrag] = useState<DragState>(null)
 
   return (
@@ -290,24 +314,13 @@ export function CalculatorScreen(): React.JSX.Element {
           </div>
         </div>
       </div>
-      <div
-        onDragOver={(e) => drag && e.preventDefault()}
-        onDrop={(e) => {
-          e.preventDefault()
-          if (drag) composer.removeAmount(drag.side, keyOf(drag.draft), drag.draft.amount)
-          setDrag(null)
-        }}
-        className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 [scrollbar-gutter:stable]"
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 [scrollbar-gutter:stable]"
       >
         <TradeSidePanel side="offering" drag={drag} setDrag={setDrag} />
         <TradeSidePanel side="requesting" drag={drag} setDrag={setDrag} />
         <SummaryBar />
       </div>
-      {drag && (
-        <div className="pointer-events-none fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-xl border border-border-card bg-secondary-bg/90 px-3 py-2.5 text-xs text-secondary-text shadow-lg backdrop-blur-xl">
-          Drop on the other side to move it, or outside both sides to remove it
-        </div>
-      )}
+      {drag && <DragGhost drag={drag} />}
     </div>
   )
 }

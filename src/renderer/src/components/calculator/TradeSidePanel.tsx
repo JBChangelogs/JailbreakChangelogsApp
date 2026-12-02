@@ -26,7 +26,10 @@ import type { TradeSide } from '@renderer/hooks/useTradeComposer'
 import { ItemPicker } from './ItemPicker'
 
 export type Condition = 'clean' | 'duped' | 'og'
-export type DragState = { side: TradeSide; draft: TradeItemDraft } | null
+export type DragState = { side: TradeSide; draft: TradeItemDraft; x: number; y: number; over: TradeSide | null } | null
+
+const sideAt = (x: number, y: number): TradeSide | null =>
+  (document.elementFromPoint(x, y)?.closest('[data-side]')?.getAttribute('data-side') as TradeSide | null | undefined) ?? null
 
 const conditionOf = (d: { duped: boolean; og: boolean }): Condition => (d.duped ? 'duped' : d.og ? 'og' : 'clean')
 export const keyOf = (draft: TradeItemDraft): TradeItemDraftKey => ({ id: draft.id, duped: draft.duped, og: draft.og })
@@ -74,15 +77,13 @@ function TradeItemCard({
   item,
   side,
   dragging,
-  onDragStart,
-  onDragEnd
+  onGrab
 }: {
   draft: TradeItemDraft
   item: Item | undefined
   side: TradeSide
   dragging: boolean
-  onDragStart: () => void
-  onDragEnd: () => void
+  onGrab: (e: React.PointerEvent<HTMLDivElement>) => void
 }): React.JSX.Element {
   const { composer } = useCalculator()
   const isCustom = isCustomTradeItemId(draft.id)
@@ -95,14 +96,8 @@ function TradeItemCard({
   return (
     <div
       data-card
-      draggable
-      onDragStart={(e) => {
-        e.dataTransfer.effectAllowed = 'move'
-        e.dataTransfer.setData('text/plain', draft.name)
-        onDragStart()
-      }}
-      onDragEnd={onDragEnd}
-      className={`group relative flex ${CARD_SIZE} shrink-0 cursor-grab flex-col overflow-hidden rounded-xl border border-border-card bg-tertiary-bg/40 transition-[border-color,opacity] hover:border-border-focus active:cursor-grabbing ${dragging ? 'opacity-40' : ''}`}
+      onPointerDown={onGrab}
+      className={`group relative flex ${CARD_SIZE} shrink-0 cursor-grab touch-none select-none flex-col overflow-hidden rounded-xl border border-border-card bg-tertiary-bg/40 transition-[border-color,opacity] hover:border-border-focus active:cursor-grabbing ${dragging ? 'opacity-40' : ''}`}
     >
       <div className="relative h-24 shrink-0 bg-tertiary-bg">
         <img
@@ -210,7 +205,6 @@ function TradeItemCard({
   )
 }
 
-/** One side of the calculator. Click empty space to add items; drag cards to the other side to move them. */
 export function TradeSidePanel({
   side,
   drag,
@@ -224,12 +218,51 @@ export function TradeSidePanel({
   const { items } = useItems()
   const byId = useMemo(() => new Map(items.map((item) => [String(item.id), item])), [items])
   const [pickerAt, setPickerAt] = useState<{ x: number; y: number } | null>(null)
-  const [dropTarget, setDropTarget] = useState(false)
   const giving = side === 'offering'
   const drafts = giving ? composer.offering : composer.requesting
   const count = totalCount(drafts)
   const total = sideValue(drafts)
-  const incoming = !!drag && drag.side !== side
+  const dropTarget = !!drag && drag.side !== side && drag.over === side
+
+  const grab = (e: React.PointerEvent<HTMLDivElement>, draft: TradeItemDraft): void => {
+    if (e.button !== 0 || (e.target as Element).closest('button')) return
+    const el = e.currentTarget
+    el.setPointerCapture(e.pointerId)
+    const x0 = e.clientX
+    const y0 = e.clientY
+    let started = false
+    let over: TradeSide | null = side
+    const move = (ev: PointerEvent): void => {
+      if (!started && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return
+      started = true
+      over = sideAt(ev.clientX, ev.clientY)
+      setDrag({ side, draft, x: ev.clientX, y: ev.clientY, over })
+    }
+    const stop = (drop: PointerEvent | null): void => {
+      el.removeEventListener('pointermove', move)
+      el.removeEventListener('pointerup', up)
+      el.removeEventListener('pointercancel', cancel)
+      window.removeEventListener('keydown', key, true)
+      if (started && drop) {
+        over = sideAt(drop.clientX, drop.clientY)
+        if (over === null) composer.removeAmount(side, keyOf(draft), draft.amount)
+        else if (over !== side) composer.moveToOtherSide(side, keyOf(draft))
+      }
+      setDrag(null)
+    }
+    const up = (ev: PointerEvent): void => stop(ev)
+    const cancel = (): void => stop(null)
+    const key = (ev: KeyboardEvent): void => {
+      if (ev.key !== 'Escape') return
+      ev.preventDefault()
+      ev.stopPropagation()
+      stop(null)
+    }
+    el.addEventListener('pointermove', move)
+    el.addEventListener('pointerup', up)
+    el.addEventListener('pointercancel', cancel)
+    window.addEventListener('keydown', key, true)
+  }
 
   return (
     <>
@@ -238,22 +271,7 @@ export function TradeSidePanel({
           if (!e.currentTarget.contains(e.target as Node) || (e.target as Element).closest('[data-card], button')) return
           setPickerAt({ x: e.clientX, y: e.clientY })
         }}
-        onDragOver={(e) => {
-          if (!drag) return
-          e.preventDefault()
-          e.stopPropagation()
-          setDropTarget(incoming)
-        }}
-        onDragLeave={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropTarget(false)
-        }}
-        onDrop={(e) => {
-          e.preventDefault()
-          e.stopPropagation()
-          setDropTarget(false)
-          if (drag && incoming) composer.moveToOtherSide(drag.side, keyOf(drag.draft))
-          setDrag(null)
-        }}
+        data-side={side}
         className={`flex min-w-0 cursor-pointer flex-col rounded-2xl border bg-secondary-bg p-4 transition-colors hover:border-border-primary ${
           dropTarget ? 'border-button-info bg-button-info/5' : 'border-border-card'
         }`}
@@ -298,8 +316,7 @@ export function TradeSidePanel({
                 item={byId.get(draft.id)}
                 side={side}
                 dragging={drag?.draft === draft}
-                onDragStart={() => setDrag({ side, draft })}
-                onDragEnd={() => setDrag(null)}
+                onGrab={(e) => grab(e, draft)}
               />
             ))}
           </div>

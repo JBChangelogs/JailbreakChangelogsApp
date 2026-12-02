@@ -299,9 +299,31 @@ function DragGhost({ drag }: { drag: NonNullable<DragState> }): React.JSX.Elemen
   return (
     <>
       {!IN_OVERLAY && <CardGhost draft={carried} item={item} removing={removing} x={drag.x} y={drag.y} />}
-      <div className="pointer-events-none fixed bottom-4 left-1/2 z-50 -translate-x-1/2 whitespace-nowrap rounded-xl border border-border-card bg-secondary-bg/90 px-3 py-2.5 text-xs text-secondary-text shadow-lg backdrop-blur-xl">
-        Drop on the other side to move it, or anywhere else to remove it.
-        {drag.draft.amount > 1 && ` Scroll to carry more or fewer (${drag.count} of ${drag.draft.amount}).`} Esc to cancel.
+      <div className="pointer-events-none fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 whitespace-nowrap rounded-xl border border-border-card bg-secondary-bg/90 px-3 py-2 text-xs text-secondary-text shadow-lg backdrop-blur-xl">
+        {drag.draft.amount > 1 && (
+          <>
+            <span className="font-semibold text-primary-text tabular-nums">
+              {drag.count} of {drag.draft.amount}
+            </span>
+            <span className="h-4 w-px bg-border-card" />
+          </>
+        )}
+        <span>
+          Drop on{' '}
+          <span className={drag.over !== null && drag.over !== drag.side ? 'font-semibold text-primary-text' : ''}>
+            {drag.side === 'offering' ? 'You receive' : 'You give'} to move
+          </span>
+          , <span className={removing ? 'font-semibold text-status-error' : ''}>anywhere else to remove</span>
+        </span>
+        <span className="h-4 w-px bg-border-card" />
+        {drag.draft.amount > 1 && (
+          <span className="flex items-center gap-1.5">
+            <Kbd>Scroll</Kbd> amount
+          </span>
+        )}
+        <span className="flex items-center gap-1.5">
+          <Kbd>Esc</Kbd> cancel
+        </span>
       </div>
     </>
   )

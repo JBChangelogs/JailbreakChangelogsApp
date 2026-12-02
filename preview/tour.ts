@@ -451,7 +451,7 @@ const FEATURES: Record<string, { title: string; description: string; points: str
     points: [
       'Scan a screenshot of the in-game trade window to fill both sides automatically. Scanning runs on your computer; on a Mac it needs Apple silicon.',
       'Turn on Auto scan and the calculator follows the open trade while you are in a Jailbreak trading server, then clears when you close it. Auto scan is Windows only.',
-      'Set each item as clean, duped or OG, change amounts, swap or mirror the sides, and browse the values list or your own inventory.'
+      'Click a side to search the values list or your own inventory, drag items between sides, and share the trade as a link with a Discord preview.'
     ]
   },
   'Dupe Finder': {

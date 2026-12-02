@@ -5,7 +5,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@renderer/comp
 import { Kbd } from '@renderer/components/ui/kbd'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
 import { formatFullValue } from '@renderer/lib/itemValueUtils'
-import { totalCount } from '@renderer/lib/tradeItemDraft'
+import { showToast } from '@renderer/lib/toast'
+import { totalCount, type TradeItemDraft } from '@renderer/lib/tradeItemDraft'
 import { keyOf, TradeSidePanel, type DragState } from './TradeSidePanel'
 import { ScanControls } from './ScanControls'
 
@@ -224,6 +225,55 @@ function TradeActions(): React.JSX.Element {
   )
 }
 
+const SHARE_PATH = 'M7.217 10.907a2.25 2.25 0 1 0 0 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186 9.566-5.314m-9.566 7.5 9.566 5.314m0 0a2.25 2.25 0 1 0 3.935 2.186 2.25 2.25 0 0 0-3.935-2.186Zm0-12.814a2.25 2.25 0 1 0 3.933-2.185 2.25 2.25 0 0 0-3.933 2.185Z'
+
+const toShareItems = (drafts: TradeItemDraft[]): { id: string; amount: number; duped: boolean; og: boolean }[] =>
+  drafts.map(({ id, amount, duped, og }) => ({ id, amount, duped, og }))
+
+function ShareButton(): React.JSX.Element {
+  const { composer } = useCalculator()
+  const { offering, requesting } = composer
+  const [busy, setBusy] = useState(false)
+
+  const share = async (): Promise<void> => {
+    setBusy(true)
+    try {
+      const res = await fetch('https://api.jailbreakchangelogs.com/v2/calculator/share', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ offering: toShareItems(offering), requesting: toShareItems(requesting) })
+      })
+      const data = (await res.json().catch(() => null)) as { code?: string; message?: string } | null
+      if (!res.ok || !data?.code) throw new Error(data?.message ?? 'Please try again.')
+      fetch(`https://embeds.jailbreakchangelogs.com/pregenerate/og/values/calculator.png?share=${data.code}`).catch(() => {})
+      await navigator.clipboard.writeText(`https://jailbreakchangelogs.com/values/calculator?share=${data.code}`)
+      showToast('Share link copied', { description: 'Paste it in Discord for a trade preview. It expires in 6 hours.' })
+    } catch (err) {
+      showToast("Couldn't create a share link", { description: err instanceof Error ? err.message : undefined })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const empty = offering.length === 0 && requesting.length === 0
+  const tooMany = offering.length > 40 || requesting.length > 40
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span>
+          <Button type="button" size="sm" variant="secondary" disabled={busy || empty || tooMany} onClick={() => void share()}>
+            <SvgIcon d={SHARE_PATH} className="h-3.5 w-3.5" />
+            Share
+          </Button>
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>
+        {tooMany ? 'Share links support up to 40 different items per side' : 'Copy a link to this trade, with a preview in Discord'}
+      </TooltipContent>
+    </Tooltip>
+  )
+}
+
 export function CalculatorScreen(): React.JSX.Element {
   const { composer } = useCalculator()
   const [drag, setDrag] = useState<DragState>(null)
@@ -236,6 +286,7 @@ export function CalculatorScreen(): React.JSX.Element {
           <ScanControls />
           <div className="flex items-center gap-1.5 border-l border-border-primary pl-3">
             <TradeActions />
+            <ShareButton />
           </div>
         </div>
       </div>

@@ -230,7 +230,7 @@ const SECTIONS: { id: SettingsSectionId; label: string; icon: (props: { classNam
   { id: 'whatsNew', label: 'About', icon: InfoIcon }
 ]
 
-export function SettingsSidebar(): React.JSX.Element {
+export function SettingsSidebar({ showBack = true }: { showBack?: boolean }): React.JSX.Element {
   const { section, setSection, close } = useSettingsPage()
 
   return (
@@ -253,6 +253,7 @@ export function SettingsSidebar(): React.JSX.Element {
         ))}
       </nav>
 
+      {showBack && (
       <div className="border-t border-border-primary p-2">
         <button
           type="button"
@@ -263,6 +264,7 @@ export function SettingsSidebar(): React.JSX.Element {
           Back to app
         </button>
       </div>
+      )}
     </div>
   )
 }

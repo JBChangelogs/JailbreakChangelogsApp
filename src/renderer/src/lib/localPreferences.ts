@@ -186,3 +186,21 @@ export function getWebAppBannerShown(): boolean {
 export function setWebAppBannerShown(shown: boolean): void {
   setFlag(WEB_APP_BANNER_KEY, shown)
 }
+
+const OVERLAY_HOTKEYS_KEY = 'jbcl:overlay-hotkeys'
+
+export function getOverlayHotkeys(): Record<string, string> {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(OVERLAY_HOTKEYS_KEY) ?? '{}')
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, string>) : {}
+  } catch {
+    return {}
+  }
+}
+
+export function setOverlayHotkeys(hotkeys: Record<string, string>): void {
+  try {
+    localStorage.setItem(OVERLAY_HOTKEYS_KEY, JSON.stringify(hotkeys))
+  } catch {
+  }
+}

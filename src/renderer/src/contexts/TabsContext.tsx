@@ -249,15 +249,32 @@ function usePreference<T extends string>(
   return [value, set]
 }
 
+export function TabSettingsProvider({ children }: { children: React.ReactNode }): React.JSX.Element {
+  const [mode, setModeState] = useState<NavigationMode>(getNavigationMode)
+  const [newTabType, setNewTabType] = usePreference(NEW_TAB_TYPE_KEY, TAB_TYPES, 'home')
+  const [startTabType, setStartTabType] = usePreference(START_TAB_TYPE_KEY, TAB_TYPES, 'home')
+  const [restoreMode, setRestoreMode] = usePreference(RESTORE_TABS_KEY, RESTORE_TABS_MODES, 'ask')
+  const setMode = useCallback((next: NavigationMode) => {
+    setModeState(next)
+    setNavigationMode(next)
+  }, [])
+  const modeValue = useMemo(() => ({ mode, setMode }), [mode, setMode])
+  const preferences = useMemo(
+    () => ({ newTabType, startTabType, restoreMode, setNewTabType, setStartTabType, setRestoreMode }),
+    [newTabType, startTabType, restoreMode, setNewTabType, setStartTabType, setRestoreMode]
+  )
+  return (
+    <NavigationModeContext.Provider value={modeValue}>
+      <TabPreferencesContext.Provider value={preferences}>{children}</TabPreferencesContext.Provider>
+    </NavigationModeContext.Provider>
+  )
+}
+
 export function TabsProvider({ children }: { children: React.ReactNode }): React.JSX.Element {
   const [initial] = useState(startup)
   const [state, setState] = useState(initial.state)
   const [previous, setPrevious] = useState(initial.previous)
   const [meta, setMetaState] = useState<Record<string, TabMeta>>({})
-  const [mode, setModeState] = useState<NavigationMode>(getNavigationMode)
-  const [newTabType, setNewTabType] = usePreference(NEW_TAB_TYPE_KEY, TAB_TYPES, 'home')
-  const [startTabType, setStartTabType] = usePreference(START_TAB_TYPE_KEY, TAB_TYPES, 'home')
-  const [restoreMode, setRestoreMode] = usePreference(RESTORE_TABS_KEY, RESTORE_TABS_MODES, 'ask')
   const activeTab = state.tabs.find((tab) => tab.id === state.activeId) ?? state.tabs[0]
 
   useEffect(() => {
@@ -275,11 +292,6 @@ export function TabsProvider({ children }: { children: React.ReactNode }): React
     }
     prevType.current = activeTab.type
   }, [activeTab.type])
-
-  const setMode = useCallback((next: NavigationMode) => {
-    setModeState(next)
-    setNavigationMode(next)
-  }, [])
 
   const activate = useCallback((id: string) => {
     setState((s) => (s.activeId !== id && s.tabs.some((tab) => tab.id === id) ? { ...s, activeId: id } : s))
@@ -409,19 +421,11 @@ export function TabsProvider({ children }: { children: React.ReactNode }): React
     () => ({ activate, open, close, closeTabs, replace, restore, dismissRestore, move, setMeta, addBookmark, removeBookmark, openBookmark }),
     [activate, open, close, closeTabs, replace, restore, dismissRestore, move, setMeta, addBookmark, removeBookmark, openBookmark]
   )
-  const modeValue = useMemo(() => ({ mode, setMode }), [mode, setMode])
-  const preferences = useMemo(
-    () => ({ newTabType, startTabType, restoreMode, setNewTabType, setStartTabType, setRestoreMode }),
-    [newTabType, startTabType, restoreMode, setNewTabType, setStartTabType, setRestoreMode]
-  )
-
   return (
     <TabActionsContext.Provider value={actions}>
-      <NavigationModeContext.Provider value={modeValue}>
-        <TabPreferencesContext.Provider value={preferences}>
-          <TabsStateContext.Provider value={stateValue}>{children}</TabsStateContext.Provider>
-        </TabPreferencesContext.Provider>
-      </NavigationModeContext.Provider>
+      <TabSettingsProvider>
+        <TabsStateContext.Provider value={stateValue}>{children}</TabsStateContext.Provider>
+      </TabSettingsProvider>
     </TabActionsContext.Provider>
   )
 }

@@ -9,10 +9,12 @@ import { AuthProvider, useAuth } from './contexts/AuthContext'
 import { RealtimeProvider } from './contexts/RealtimeContext'
 import { PreferencesProvider } from './contexts/PreferencesContext'
 import { SettingsPageProvider } from './contexts/SettingsPageContext'
-import { TabScope, type TabType } from './contexts/TabsContext'
+import { TabScope, TabSettingsProvider, type TabType } from './contexts/TabsContext'
 import { useAppAccess } from './components/AppAccessGate'
 import { TAB_INFO } from './components/NavBar'
 import { ToastViewport } from './components/notifications/ToastViewport'
+import { SettingsContent } from './components/settings/SettingsPage'
+import { getOverlayHotkeys, setOverlayHotkeys } from './lib/localPreferences'
 import { ValuesProvider } from './contexts/ValuesContext'
 import { ValuesScreen } from './components/values/ValuesScreen'
 import { ValuesSidebarFilters } from './components/values/ValuesSidebarFilters'
@@ -56,7 +58,8 @@ type Side = 'offering' | 'requesting'
 type Trade = { origin: [number, number]; width: number; height: number; offering: ScannedItem[]; requesting: ScannedItem[] }
 type Feature = Exclude<TabType, 'home'>
 type Bounds = { x: number; y: number; w: number; h: number }
-type OpenWindow = Bounds & { type: Feature; z: number; chat?: string; ready?: boolean }
+type WindowType = Feature | 'settings'
+type OpenWindow = Bounds & { type: WindowType; z: number; chat?: string; ready?: boolean }
 type Chat = { selected: string | null; select: (id: string | null) => void }
 
 const CARD_H = 76
@@ -82,6 +85,44 @@ const FEATURES: Feature[] = [
   'pity',
   'servers'
 ]
+
+const WINDOW_TYPES: WindowType[] = [...FEATURES, 'settings']
+
+function GearIcon(): React.JSX.Element {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 0 1 0-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28Z"
+      />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+    </svg>
+  )
+}
+
+const infoOf = (type: WindowType): { label: string; title: string; Icon: () => React.JSX.Element } =>
+  type === 'settings' ? { label: 'Settings', title: 'Settings', Icon: GearIcon } : TAB_INFO[type]
+
+const editable = (target: EventTarget | null): boolean =>
+  target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
+
+function hotkeyOf(e: KeyboardEvent): string | null {
+  if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) return null
+  if (/^F\d{1,2}$/.test(e.key)) return e.key
+  return e.key.length === 1 && e.key !== ' ' ? e.key.toLowerCase() : null
+}
+
+const boundTo = (key: string): WindowType | undefined => {
+  const hotkeys = getOverlayHotkeys()
+  return WINDOW_TYPES.find((type) => hotkeys[type] === key)
+}
+
+const hotkeyTarget = (e: KeyboardEvent): WindowType | undefined => {
+  if (e.defaultPrevented || editable(e.target) || document.querySelector('[role="dialog"]')) return undefined
+  const key = hotkeyOf(e)
+  return key ? boundTo(key) : undefined
+}
 
 const PANEL = 'border border-border-primary bg-secondary-bg/90 shadow-[0_12px_32px_rgba(0,0,0,0.5)] backdrop-blur-md'
 
@@ -515,7 +556,7 @@ function FloatingWindow({
   onChange: (bounds: Bounds) => void
   onClose: () => void
 }): React.JSX.Element {
-  const { title, Icon } = TAB_INFO[win.type]
+  const { title, Icon } = infoOf(win.type)
   const startDrag = (e: React.PointerEvent): void => {
     if ((e.target as HTMLElement).closest('button')) return
     trackPointer(e, (dx, dy) =>
@@ -576,7 +617,54 @@ function FloatingWindow({
   )
 }
 
-function Dock({ open, unread, onOpen }: { open: Feature[]; unread: number; onOpen: (type: Feature) => void }): React.JSX.Element {
+function BindPrompt({ label, className }: { label: string; className: string }): React.JSX.Element {
+  return (
+    <div className={`pointer-events-none absolute z-10 rounded-xl px-3 py-2 text-center whitespace-nowrap ${PANEL} ${className}`}>
+      <p className="text-xs font-semibold text-primary-text">Press a key for {label}</p>
+      <p className="mt-0.5 text-[11px] text-secondary-text">Esc to cancel · Backspace to clear</p>
+    </div>
+  )
+}
+
+function HotkeyBadge({ hotkey }: { hotkey: string | undefined }): React.JSX.Element | null {
+  if (!hotkey) return null
+  return (
+    <span className="absolute -right-1 -bottom-1 flex h-4 min-w-4 items-center justify-center rounded-md border border-border-primary bg-tertiary-bg px-1 text-[9px] font-semibold text-primary-text">
+      {hotkey.toUpperCase()}
+    </span>
+  )
+}
+
+function HotkeyHint({ label, hotkey }: { label: string; hotkey: string | undefined }): React.JSX.Element {
+  return (
+    <span className="flex items-center gap-2">
+      {label}
+      {hotkey ? <Keys shortcut={hotkey.toUpperCase()} /> : <span className="text-secondary-text">Right-click to set a hotkey</span>}
+    </span>
+  )
+}
+
+const startBinding = (e: React.MouseEvent<HTMLButtonElement>, onBind: () => void): void => {
+  e.preventDefault()
+  e.currentTarget.focus()
+  onBind()
+}
+
+function Dock({
+  open,
+  unread,
+  hotkeys,
+  binding,
+  onOpen,
+  onBind
+}: {
+  open: WindowType[]
+  unread: number
+  hotkeys: Record<string, string>
+  binding: WindowType | null
+  onOpen: (type: Feature) => void
+  onBind: (type: Feature) => void
+}): React.JSX.Element {
   return (
     <div className={`absolute bottom-6 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-3xl p-2.5 ${PANEL}`}>
       {FEATURES.map((type) => {
@@ -584,27 +672,32 @@ function Dock({ open, unread, onOpen }: { open: Feature[]; unread: number; onOpe
         const active = open.includes(type)
         const badge = type === 'messages' ? unread : 0
         return (
-          <Tooltip key={type}>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                aria-label={active ? `Close ${label}` : label}
-                onClick={() => onOpen(type)}
-                className={`relative flex size-12 items-center justify-center rounded-2xl transition-[background-color,color,transform] hover:-translate-y-0.5 [&_svg]:size-6 ${active ? 'bg-quaternary-bg text-primary-text' : 'text-secondary-text hover:bg-tertiary-bg hover:text-primary-text'}`}
-              >
-                <Icon />
-                {badge > 0 && (
-                  <span className="absolute -top-1 -right-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-card-tag-bg px-1 text-[9px] font-semibold text-card-tag-text">
-                    {badge > 99 ? '99+' : badge}
-                  </span>
-                )}
-                {active && <span className="absolute -bottom-1.5 size-1 rounded-full bg-button-info" />}
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="top" sideOffset={12}>
-              {active ? `Close ${label}` : label}
-            </TooltipContent>
-          </Tooltip>
+          <div key={type} className="relative">
+            <Tooltip open={binding ? false : undefined}>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  aria-label={active ? `Close ${label}` : label}
+                  onClick={() => onOpen(type)}
+                  onContextMenu={(e) => startBinding(e, () => onBind(type))}
+                  className={`relative flex size-12 items-center justify-center rounded-2xl transition-[background-color,color,transform] hover:-translate-y-0.5 [&_svg]:size-6 ${active ? 'bg-quaternary-bg text-primary-text' : 'text-secondary-text hover:bg-tertiary-bg hover:text-primary-text'}`}
+                >
+                  <Icon />
+                  {badge > 0 && (
+                    <span className="absolute -top-1 -right-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-card-tag-bg px-1 text-[9px] font-semibold text-card-tag-text">
+                      {badge > 99 ? '99+' : badge}
+                    </span>
+                  )}
+                  <HotkeyBadge hotkey={hotkeys[type]} />
+                  {active && <span className="absolute -bottom-1.5 size-1 rounded-full bg-button-info" />}
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="top" sideOffset={12}>
+                <HotkeyHint label={active ? `Close ${label}` : label} hotkey={hotkeys[type]} />
+              </TooltipContent>
+            </Tooltip>
+            {binding === type && <BindPrompt label={label} className="bottom-full left-1/2 mb-4 -translate-x-1/2" />}
+          </div>
         )
       })}
     </div>
@@ -637,6 +730,8 @@ function Overlay(): React.JSX.Element {
   const { unread } = useUnreadCount()
   const [shortcut, setShortcut] = useState<string | null>(null)
   const [windows, setWindows] = useState<OpenWindow[]>([])
+  const [hotkeys, setHotkeys] = useState(getOverlayHotkeys)
+  const [binding, setBinding] = useState<WindowType | null>(null)
   const topZ = windows.reduce((max, w) => Math.max(max, w.z), 0)
 
   useEffect(() => {
@@ -648,10 +743,10 @@ function Overlay(): React.JSX.Element {
 
   useEscapeToClose()
 
-  const focus = (type: Feature): void =>
+  const focus = (type: WindowType): void =>
     setWindows((ws) => ws.map((w) => (w.type === type && w.z !== topZ ? { ...w, z: topZ + 1 } : w)))
 
-  const openFeature = (type: Feature): void => {
+  const openFeature = (type: WindowType): void => {
     if (windows.some((w) => w.type === type)) return focus(type)
     const w = Math.min(1040, window.innerWidth * 0.75)
     const h = Math.max(MIN_H, Math.min(680, window.innerHeight - TOP_BAR - DOCK - 48))
@@ -672,7 +767,7 @@ function Overlay(): React.JSX.Element {
     return () => window.removeEventListener('focus', takeRequested)
   }, [])
 
-  const toggleFeature = (type: Feature): void => {
+  const toggleFeature = (type: WindowType): void => {
     if (windows.some((w) => w.type === type)) setWindows((ws) => ws.filter((w) => w.type !== type))
     else openFeature(type)
   }
@@ -687,9 +782,13 @@ function Overlay(): React.JSX.Element {
   useEffect(() => {
     const onMessage = (e: MessageEvent): void => {
       if (e.origin !== location.origin) return
-      const data = e.data as { kind?: string; feature?: Feature; userId?: string }
+      const data = e.data as { kind?: string; feature?: WindowType; userId?: string; key?: string }
       if (data.kind === 'overlay:focus' && data.feature) focus(data.feature)
       if (data.kind === 'overlay:message-user' && data.userId) messageUser(data.userId)
+      if (data.kind === 'overlay:key' && data.key && !binding) {
+        const type = boundTo(data.key)
+        if (type) toggleFeature(type)
+      }
       if (data.kind === 'overlay:ready' && data.feature)
         setWindows((ws) => ws.map((w) => (w.type === data.feature ? { ...w, ready: true } : w)))
     }
@@ -698,6 +797,49 @@ function Overlay(): React.JSX.Element {
   })
 
   const hasAccess = signedIn && access === 'granted'
+
+  const toggleRef = useRef(toggleFeature)
+  toggleRef.current = hasAccess ? toggleFeature : () => {}
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      const type = hotkeyTarget(e)
+      if (!type) return
+      e.preventDefault()
+      toggleRef.current(type)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  useEffect(() => {
+    if (!binding) return undefined
+    const bind = (key: string | null): void => {
+      const next = Object.fromEntries(Object.entries(getOverlayHotkeys()).filter(([type, k]) => type !== binding && k !== key))
+      if (key) next[binding] = key
+      setOverlayHotkeys(next)
+      setHotkeys(next)
+      setBinding(null)
+    }
+    const onKey = (e: KeyboardEvent): void => {
+      e.preventDefault()
+      e.stopPropagation()
+      if (e.key === 'Escape') setBinding(null)
+      else if (e.key === 'Backspace' || e.key === 'Delete') bind(null)
+      else {
+        const key = hotkeyOf(e)
+        if (key) bind(key)
+      }
+    }
+    const cancel = (): void => setBinding(null)
+    window.addEventListener('keydown', onKey, true)
+    window.addEventListener('pointerdown', cancel)
+    window.addEventListener('blur', cancel)
+    return () => {
+      window.removeEventListener('keydown', onKey, true)
+      window.removeEventListener('pointerdown', cancel)
+      window.removeEventListener('blur', cancel)
+    }
+  }, [binding])
 
   return (
     <div className="fixed inset-0 bg-black/55 font-sans text-primary-text">
@@ -717,6 +859,28 @@ function Overlay(): React.JSX.Element {
             <div className="text-[11px] text-secondary-text">{date}</div>
           </div>
           <div className="h-7 w-px bg-border-primary" />
+          {hasAccess && (
+            <div className="relative">
+              <Tooltip open={binding ? false : undefined}>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label="Settings"
+                    onClick={() => toggleFeature('settings')}
+                    onContextMenu={(e) => startBinding(e, () => setBinding('settings'))}
+                    className={`relative flex size-8 items-center justify-center rounded-xl [&_svg]:size-4.5 ${windows.some((w) => w.type === 'settings') ? 'bg-quaternary-bg text-primary-text' : 'text-secondary-text hover:bg-tertiary-bg hover:text-primary-text'}`}
+                  >
+                    <GearIcon />
+                    <HotkeyBadge hotkey={hotkeys.settings} />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">
+                  <HotkeyHint label="Settings" hotkey={hotkeys.settings} />
+                </TooltipContent>
+              </Tooltip>
+              {binding === 'settings' && <BindPrompt label="Settings" className="top-full right-0 mt-3" />}
+            </div>
+          )}
           <Tooltip>
             <TooltipTrigger asChild>
               <button
@@ -753,13 +917,20 @@ function Overlay(): React.JSX.Element {
               )}
               <iframe
                 key={w.chat ?? ''}
-                title={TAB_INFO[w.type].title}
+                title={infoOf(w.type).title}
                 src={`overlay.html?feature=${w.type}${w.chat ? `&chat=${encodeURIComponent(w.chat)}` : ''}`}
                 className={`size-full border-0 transition-opacity duration-150 ${w.ready ? '' : 'opacity-0'}`}
               />
             </FloatingWindow>
           ))}
-          <Dock open={windows.map((w) => w.type)} unread={unread} onOpen={toggleFeature} />
+          <Dock
+            open={windows.map((w) => w.type)}
+            unread={unread}
+            hotkeys={hotkeys}
+            binding={binding}
+            onOpen={toggleFeature}
+            onBind={setBinding}
+          />
         </>
       ) : (
         authStatus !== 'checking' &&
@@ -784,7 +955,7 @@ function useEscapeToClose(): void {
   }, [])
 }
 
-function FrameApp({ type, initialChat }: { type: Feature; initialChat: string | null }): React.JSX.Element {
+function FrameApp({ type, initialChat }: { type: WindowType; initialChat: string | null }): React.JSX.Element {
   const [selected, select] = useState(initialChat)
   useEscapeToClose()
   useEffect(() => {
@@ -798,12 +969,27 @@ function FrameApp({ type, initialChat }: { type: Feature; initialChat: string | 
     )
     return () => cancelAnimationFrame(frame)
   }, [type])
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (!hotkeyTarget(e)) return
+      e.preventDefault()
+      window.parent.postMessage({ kind: 'overlay:key', key: hotkeyOf(e) }, location.origin)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
   const messageUser = (userId: string): void =>
     window.parent.postMessage({ kind: 'overlay:message-user', userId }, location.origin)
   return (
     <div className="relative flex h-screen overflow-hidden bg-primary-bg font-sans text-primary-text">
       <TabScope id={`overlay-${type}`}>
-        <FeatureContent type={type} chat={{ selected, select }} onMessageUser={messageUser} />
+        {type === 'settings' ? (
+          <TabSettingsProvider>
+            <SettingsContent embedded />
+          </TabSettingsProvider>
+        ) : (
+          <FeatureContent type={type} chat={{ selected, select }} onMessageUser={messageUser} />
+        )}
       </TabScope>
       <ToastViewport />
     </div>
@@ -811,7 +997,7 @@ function FrameApp({ type, initialChat }: { type: Feature; initialChat: string | 
 }
 
 const params = new URLSearchParams(location.search)
-const frameFeature = FEATURES.find((f) => f === params.get('feature'))
+const frameFeature = WINDOW_TYPES.find((f) => f === params.get('feature'))
 
 void desktopReady.then(() => {
   ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(

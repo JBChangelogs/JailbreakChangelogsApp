@@ -14,7 +14,7 @@ import { WhatsNewSection } from './sections/WhatsNewSection'
 const EXIT_ANIMATION_MS = 200
 
 export function SettingsPage(): React.JSX.Element | null {
-  const { isOpen, section, close } = useSettingsPage()
+  const { isOpen, close } = useSettingsPage()
   const [mounted, setMounted] = useState(isOpen)
   const [visible, setVisible] = useState(isOpen)
 
@@ -46,7 +46,16 @@ export function SettingsPage(): React.JSX.Element | null {
         visible ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0'
       }`}
     >
-      <SettingsSidebar />
+      <SettingsContent />
+    </div>
+  )
+}
+
+export function SettingsContent({ embedded = false }: { embedded?: boolean }): React.JSX.Element {
+  const { section } = useSettingsPage()
+  return (
+    <>
+      <SettingsSidebar showBack={!embedded} />
       <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable_both-edges]">
         {section === 'account' && <AccountSettingsSection />}
         {section === 'display' && <DisplaySettingsSection />}
@@ -58,6 +67,6 @@ export function SettingsPage(): React.JSX.Element | null {
         {section === 'gifts' && <GiftInventorySection />}
         {section === 'whatsNew' && <WhatsNewSection />}
       </div>
-    </div>
+    </>
   )
 }

@@ -72,33 +72,29 @@ function MarketRow({ label, value, color }: { label: string; value: string | nul
 const stepButton =
   'flex h-6 w-6 items-center justify-center rounded-full text-white transition-colors hover:bg-white/20 disabled:opacity-40'
 
-function TradeItemCard({
+const SHOW_ON_HOVER = 'opacity-0 transition-opacity group-hover:opacity-100 group-has-[[data-state=open]]:opacity-100'
+const HIDE_ON_HOVER = 'transition-opacity group-hover:opacity-0 group-has-[[data-state=open]]:opacity-0'
+
+/** What a card shows: image with badges, name, value, demand and trend. Shared by the card and its drag ghost. */
+export function CardFace({
   draft,
   item,
-  side,
-  dragging,
-  onGrab
+  interactive = false,
+  children
 }: {
   draft: TradeItemDraft
   item: Item | undefined
-  side: TradeSide
-  dragging: boolean
-  onGrab: (e: React.PointerEvent<HTMLDivElement>) => void
+  interactive?: boolean
+  children?: React.ReactNode
 }): React.JSX.Element {
-  const { composer } = useCalculator()
   const isCustom = isCustomTradeItemId(draft.id)
   const condition = conditionOf(draft)
   const unit = draft.duped ? draft.dupedValue : draft.cashValue
-  const key = keyOf(draft)
-  const showOnHover = 'opacity-0 transition-opacity group-hover:opacity-100 group-has-[[data-state=open]]:opacity-100'
-  const hideOnHover = 'transition-opacity group-hover:opacity-0 group-has-[[data-state=open]]:opacity-0'
+  const showOnHover = interactive ? SHOW_ON_HOVER : 'opacity-0'
+  const hideOnHover = interactive ? HIDE_ON_HOVER : ''
 
   return (
-    <div
-      data-card
-      onPointerDown={onGrab}
-      className={`group relative flex ${CARD_SIZE} shrink-0 cursor-grab touch-none select-none flex-col overflow-hidden rounded-xl border border-border-card bg-tertiary-bg/40 transition-[border-color,opacity] hover:border-border-focus active:cursor-grabbing ${dragging ? 'opacity-40' : ''}`}
-    >
+    <>
       <div className="relative h-24 shrink-0 bg-tertiary-bg">
         <img
           src={isCustom ? getCustomTradeTypeIconUrl(draft.id.replace(' ', '_')) : getItemImagePath(draft.type, draft.name)}
@@ -129,6 +125,60 @@ function TradeItemCard({
           </span>
         )}
 
+        {children}
+      </div>
+
+      <div className="flex min-h-0 flex-1 flex-col px-2.5 py-2">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <p className="truncate text-xs font-medium text-primary-text">{draft.name}</p>
+          </TooltipTrigger>
+          <TooltipContent className="max-h-64 max-w-72 overflow-y-auto whitespace-pre-wrap">
+            {known(item?.notes) ? `${draft.name}\n\n${item.notes}` : draft.name}
+          </TooltipContent>
+        </Tooltip>
+        {!isCustom && (
+          <>
+            <p className="truncate text-sm font-bold text-primary-text tabular-nums">
+              {parseCashValue(unit ?? null) > 0 ? formatFullValue(unit ?? null) : 'N/A'}
+            </p>
+            <div className="mt-auto space-y-0.5">
+              <MarketRow label={draft.duped ? 'Duped demand' : 'Demand'} value={draft.duped ? item?.duped_demand : item?.demand} color={getDemandColor} />
+              <MarketRow label="Trend" value={item?.trend} color={getTrendColor} />
+            </div>
+          </>
+        )}
+      </div>
+    </>
+  )
+}
+
+function TradeItemCard({
+  draft,
+  item,
+  side,
+  dragging,
+  onGrab
+}: {
+  draft: TradeItemDraft
+  item: Item | undefined
+  side: TradeSide
+  dragging: boolean
+  onGrab: (e: React.PointerEvent<HTMLDivElement>) => void
+}): React.JSX.Element {
+  const { composer } = useCalculator()
+  const isCustom = isCustomTradeItemId(draft.id)
+  const condition = conditionOf(draft)
+  const key = keyOf(draft)
+  const showOnHover = SHOW_ON_HOVER
+
+  return (
+    <div
+      data-card
+      onPointerDown={onGrab}
+      className={`group relative flex ${CARD_SIZE} shrink-0 cursor-grab touch-none select-none flex-col overflow-hidden rounded-xl border border-border-card bg-tertiary-bg/40 transition-[border-color,opacity] hover:border-border-focus active:cursor-grabbing ${dragging ? 'opacity-40' : ''}`}
+    >
+      <CardFace draft={draft} item={item} interactive>
         {!isCustom && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -178,29 +228,36 @@ function TradeItemCard({
             <Icon d={PLUS} className="h-3.5 w-3.5" />
           </button>
         </div>
-      </div>
+      </CardFace>
+    </div>
+  )
+}
 
-      <div className="flex min-h-0 flex-1 flex-col px-2.5 py-2">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <p className="truncate text-xs font-medium text-primary-text">{draft.name}</p>
-          </TooltipTrigger>
-          <TooltipContent className="max-h-64 max-w-72 overflow-y-auto whitespace-pre-wrap">
-            {known(item?.notes) ? `${draft.name}\n\n${item.notes}` : draft.name}
-          </TooltipContent>
-        </Tooltip>
-        {!isCustom && (
-          <>
-            <p className="truncate text-sm font-bold text-primary-text tabular-nums">
-              {parseCashValue(unit ?? null) > 0 ? formatFullValue(unit ?? null) : 'N/A'}
-            </p>
-            <div className="mt-auto space-y-0.5">
-              <MarketRow label={draft.duped ? 'Duped demand' : 'Demand'} value={draft.duped ? item?.duped_demand : item?.demand} color={getDemandColor} />
-              <MarketRow label="Trend" value={item?.trend} color={getTrendColor} />
-            </div>
-          </>
-        )}
-      </div>
+/** The card that follows the cursor while dragging. Red with "Remove" when dropping would remove it. */
+export function CardGhost({
+  draft,
+  item,
+  removing,
+  x,
+  y
+}: {
+  draft: TradeItemDraft
+  item: Item | undefined
+  removing: boolean
+  x: number
+  y: number
+}): React.JSX.Element {
+  return (
+    <div
+      className={`pointer-events-none fixed z-[2000] flex ${CARD_SIZE} -translate-x-1/2 -translate-y-1/2 rotate-2 flex-col overflow-hidden rounded-xl border bg-secondary-bg shadow-2xl ${removing ? 'border-status-error' : 'border-border-focus'}`}
+      style={{ left: x, top: y }}
+    >
+      <CardFace draft={draft} item={item} />
+      {removing && (
+        <div className="absolute inset-0 flex items-center justify-center bg-status-error/25">
+          <span className="rounded-md bg-status-error px-2 py-1 text-xs font-semibold text-form-button-text">Remove</span>
+        </div>
+      )}
     </div>
   )
 }

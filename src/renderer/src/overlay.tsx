@@ -14,6 +14,7 @@ import { useAppAccess } from './components/AppAccessGate'
 import { TAB_INFO } from './components/NavBar'
 import { ToastViewport } from './components/notifications/ToastViewport'
 import { SettingsContent } from './components/settings/SettingsPage'
+import { CardGhost } from './components/calculator/TradeSidePanel'
 import { getOverlayHotkeys, setOverlayHotkeys } from './lib/localPreferences'
 import { ValuesProvider } from './contexts/ValuesContext'
 import { ValuesScreen } from './components/values/ValuesScreen'
@@ -732,6 +733,7 @@ function Overlay(): React.JSX.Element {
   const [windows, setWindows] = useState<OpenWindow[]>([])
   const [hotkeys, setHotkeys] = useState(getOverlayHotkeys)
   const [binding, setBinding] = useState<WindowType | null>(null)
+  const [ghost, setGhost] = useState<React.ComponentProps<typeof CardGhost> | null>(null)
   const topZ = windows.reduce((max, w) => Math.max(max, w.z), 0)
 
   useEffect(() => {
@@ -782,7 +784,14 @@ function Overlay(): React.JSX.Element {
   useEffect(() => {
     const onMessage = (e: MessageEvent): void => {
       if (e.origin !== location.origin) return
-      const data = e.data as { kind?: string; feature?: WindowType; userId?: string; key?: string }
+      const data = e.data as {
+        kind?: string
+        feature?: WindowType
+        userId?: string
+        key?: string
+        ghost?: React.ComponentProps<typeof CardGhost> | null
+      }
+      if (data.kind === 'overlay:drag-ghost') setGhost(data.ghost ?? null)
       if (data.kind === 'overlay:focus' && data.feature) focus(data.feature)
       if (data.kind === 'overlay:message-user' && data.userId) messageUser(data.userId)
       if (data.kind === 'overlay:key' && data.key && !binding) {
@@ -940,6 +949,7 @@ function Overlay(): React.JSX.Element {
           </div>
         )
       )}
+      {ghost && <CardGhost {...ghost} />}
       <ToastViewport />
     </div>
   )

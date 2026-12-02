@@ -112,5 +112,6 @@ fn show(app: &AppHandle, existing: Option<WebviewWindow>) {
     }
     let _ = window.show();
     let _ = window.set_focus();
+    let _ = AsRef::<tauri::Webview>::as_ref(&window).set_focus();
     scanner::set_overlay_open(true);
 }

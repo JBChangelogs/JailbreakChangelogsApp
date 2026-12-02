@@ -57,6 +57,17 @@ export function notesSince(notes: string, currentVersion: string | undefined): s
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
   {
+    version: '0.12.0',
+    date: '2026-12-02',
+    added: [
+      'Share button on the calculator: copies a link to your trade that shows a trade preview when posted in Discord'
+    ],
+    changed: [
+      'The calculator is easier to use: click a side to search for items or pick from your inventory, drag items to the other side to move them or off to remove them, and hover an item to change its amount or condition',
+      'Calculator sides now sit one under the other with smaller, square item cards, and the items grid and filter sidebar are gone'
+    ]
+  },
+  {
     version: '0.11.0',
     date: '2026-12-01',
     added: [

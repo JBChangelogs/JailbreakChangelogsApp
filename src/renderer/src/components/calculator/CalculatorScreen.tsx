@@ -1,20 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useCalculator } from '@renderer/contexts/CalculatorContext'
-import { useCurrentUser } from '@renderer/hooks/useCurrentUser'
-import { useItems } from '@renderer/hooks/useItems'
-import type { TradeSide } from '@renderer/hooks/useTradeComposer'
 import { Button } from '@renderer/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@renderer/components/ui/dialog'
 import { Kbd } from '@renderer/components/ui/kbd'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
-import { filterAndSortItems } from '@renderer/lib/itemBrowse'
 import { formatFullValue } from '@renderer/lib/itemValueUtils'
-import { robloxInventoryApi, type UserInventoryItem } from '@renderer/lib/robloxInventoryApi'
-import { totalCount, type TradeItemDraft, type TradeItemDraftKey } from '@renderer/lib/tradeItemDraft'
-import type { Item } from '@shared/item'
-import { BrowseItemCard, conditionFlags, type Condition } from './ItemCards'
-import { VirtualGrid } from '@renderer/components/ui/virtual-grid'
-import { TradeSidePanel } from './TradeSidePanel'
+import { totalCount } from '@renderer/lib/tradeItemDraft'
+import { keyOf, TradeSidePanel, type DragState } from './TradeSidePanel'
 import { ScanControls } from './ScanControls'
 
 function SvgIcon({ d, className }: { d: string; className?: string }): React.JSX.Element {
@@ -43,8 +35,7 @@ function Collapsible({ hidden, children }: { hidden: boolean; children: React.Re
 
 function SummaryBar(): React.JSX.Element {
   const { composer, offeringTotal, requestingTotal } = useCalculator()
-  const { offering, requesting, setSides } = composer
-  const [clearOpen, setClearOpen] = useState(false)
+  const { offering, requesting } = composer
   const stickyRef = useRef<HTMLDivElement>(null)
   const [stuck, setStuck] = useState(false)
 
@@ -74,20 +65,6 @@ function SummaryBar(): React.JSX.Element {
       : difference > 0
         ? `You're giving ${format(difference)} more`
         : `You're getting ${format(-difference)} more`
-  const netClass =
-    difference === 0
-      ? 'border-border-card bg-tertiary-bg text-primary-text'
-      : difference > 0
-        ? 'border-status-error bg-status-error text-form-button-text'
-        : 'border-status-success bg-status-success text-form-button-text'
-
-  const clear = (which: 'offering' | 'requesting' | 'both'): void => {
-    setSides(
-      which === 'offering' || which === 'both' ? [] : offering,
-      which === 'requesting' || which === 'both' ? [] : requesting
-    )
-    setClearOpen(false)
-  }
 
   return (
     // Sticks flush under the header while browsing (-top-5 cancels the scroll area's p-5), and turns compact.
@@ -104,60 +81,24 @@ function SummaryBar(): React.JSX.Element {
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <Collapsible hidden={stuck}>
-              <p className="text-[11px] font-medium text-status-success">
+              <p className="text-[11px] font-medium text-secondary-text">
                 Offering <span className="text-secondary-text">({offeringCount})</span>
               </p>
             </Collapsible>
             <p className="truncate text-base font-bold text-primary-text tabular-nums">{format(offeringTotal)}</p>
           </div>
           <span
-            className={`inline-flex shrink-0 items-center rounded-md border px-2.5 py-1 text-xs font-bold tabular-nums ${netClass}`}
+            className={`inline-flex shrink-0 items-center rounded-md border px-2.5 py-1 text-xs font-bold tabular-nums border-border-card bg-tertiary-bg text-primary-text`}
           >
             {netLabel}
           </span>
           <div className="min-w-0 flex-1 text-right">
             <Collapsible hidden={stuck}>
-              <p className="text-[11px] font-medium text-status-error">
+              <p className="text-[11px] font-medium text-secondary-text">
                 Requesting <span className="text-secondary-text">({requestingCount})</span>
               </p>
             </Collapsible>
             <p className="truncate text-base font-bold text-primary-text tabular-nums">{format(requestingTotal)}</p>
-          </div>
-          <div className="flex shrink-0 items-center gap-1 border-l border-border-card pl-3">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  aria-label="Swap sides"
-                  disabled={!hasItems}
-                  onClick={() => setSides(requesting, offering)}
-                  className="flex h-7 w-7 items-center justify-center rounded-md text-secondary-text transition-colors hover:bg-quaternary-bg hover:text-primary-text disabled:pointer-events-none disabled:opacity-40"
-                >
-                  <SvgIcon d={SWAP_PATH} className="h-4 w-4" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent>Swap sides</TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  aria-label="Clear"
-                  disabled={!hasItems}
-                  onClick={(e) => (e.shiftKey ? clear('both') : e.ctrlKey ? clear('offering') : setClearOpen(true))}
-                  onContextMenu={(e) => {
-                    if (!e.ctrlKey) return
-                    e.preventDefault()
-                    // macOS turns Ctrl+left-click into a context menu, so the button decides the side.
-                    clear(e.button === 0 ? 'offering' : 'requesting')
-                  }}
-                  className="flex h-7 w-7 items-center justify-center rounded-md text-secondary-text transition-colors hover:bg-status-error/15 hover:text-status-error disabled:pointer-events-none disabled:opacity-40"
-                >
-                  <SvgIcon d={TRASH_PATH} className="h-4 w-4" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent>Clear</TooltipContent>
-            </Tooltip>
           </div>
         </div>
 
@@ -166,182 +107,156 @@ function SummaryBar(): React.JSX.Element {
         >
           {hasItems && (
             <>
-              <div className="h-full bg-status-error transition-all duration-300" style={{ width: `${offeringShare}%` }} />
+              <div className="h-full bg-button-info transition-all duration-300" style={{ width: `${offeringShare}%` }} />
               <div
-                className="h-full bg-status-success transition-all duration-300"
+                className="h-full bg-quaternary-bg transition-all duration-300"
                 style={{ width: `${100 - offeringShare}%` }}
               />
             </>
           )}
         </div>
 
-        <Dialog open={clearOpen} onOpenChange={setClearOpen}>
-          <DialogContent className="max-w-sm">
-            <DialogHeader>
-              <DialogTitle>Clear calculator?</DialogTitle>
-            </DialogHeader>
-            <div className="px-5 py-4 text-sm text-secondary-text">
-              <p>Choose which side to clear.</p>
-              <p className="mt-3 text-xs text-quaternary-text">Skip this next time:</p>
-              <ul className="mt-1.5 space-y-1.5 text-xs text-quaternary-text">
-                <li>
-                  <Kbd>Shift</Kbd> + click clears both sides
-                </li>
-                <li>
-                  <Kbd>Ctrl</Kbd> + click clears Offering
-                </li>
-                <li>
-                  <Kbd>Ctrl</Kbd> + right-click clears Requesting
-                </li>
-              </ul>
-            </div>
-            <div className="flex shrink-0 justify-end gap-2 border-t border-border-primary p-5">
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                disabled={offeringCount === 0}
-                onClick={() => clear('offering')}
-              >
-                Offering
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                disabled={requestingCount === 0}
-                onClick={() => clear('requesting')}
-              >
-                Requesting
-              </Button>
-              <Button type="button" size="sm" variant="destructive" onClick={() => clear('both')}>
-                Both
-              </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
       </div>
     </div>
   )
 }
 
-// The browse grid below is where items get added from.
-const scrollToBrowse = (): void =>
-  document.getElementById('calculator-browse')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+const headerIconButton =
+  'flex h-8 w-8 items-center justify-center rounded-lg border border-border-card bg-secondary-bg text-secondary-text transition-colors hover:bg-quaternary-bg hover:text-primary-text disabled:pointer-events-none disabled:opacity-40'
 
-function SidePanel({ side, items }: { side: TradeSide; items: Item[] }): React.JSX.Element {
+function TradeActions(): React.JSX.Element {
   const { composer } = useCalculator()
-  const drafts = side === 'offering' ? composer.offering : composer.requesting
-  const byId = useMemo(() => new Map(items.map((item) => [String(item.id), item])), [items])
-  const keyOf = (draft: TradeItemDraft): TradeItemDraftKey => ({ id: draft.id, duped: draft.duped, og: draft.og })
+  const { offering, requesting, setSides } = composer
+  const [clearOpen, setClearOpen] = useState(false)
+  const offeringCount = totalCount(offering)
+  const requestingCount = totalCount(requesting)
+  const hasItems = offeringCount > 0 || requestingCount > 0
+  const clear = (which: 'offering' | 'requesting' | 'both'): void => {
+    setSides(
+      which === 'offering' || which === 'both' ? [] : offering,
+      which === 'requesting' || which === 'both' ? [] : requesting
+    )
+    setClearOpen(false)
+  }
 
   return (
-    <TradeSidePanel
-      side={side}
-      drafts={drafts}
-      onAddOne={(draft) => {
-        const live = byId.get(draft.id)
-        if (live) composer.addItem(side, live, draft.duped, draft.og)
-      }}
-      onRemoveOne={(draft) => composer.removeAmount(side, keyOf(draft), 1)}
-      onRemoveAll={(draft) => composer.removeAmount(side, keyOf(draft), draft.amount)}
-      onCondition={(draft, next) => composer.setCondition(side, keyOf(draft), conditionFlags(next))}
-      onMirror={() => composer.setSides(drafts, drafts)}
-      onAddClick={scrollToBrowse}
-    />
-  )
-}
-
-interface BrowseRow {
-  item: Item
-  key: string
-  condition?: Condition
-}
-
-function BrowseGrid({ items, scrollElement }: { items: Item[]; scrollElement: HTMLElement | null }): React.JSX.Element {
-  const { composer, browse } = useCalculator()
-  const { user } = useCurrentUser()
-  const robloxId = user?.roblox?.roblox_id
-  const [inventory, setInventory] = useState<UserInventoryItem[] | null>(null)
-  const [inventoryError, setInventoryError] = useState<string | null>(null)
-  const inventoryMode = browse.source === 'inventory' && !!robloxId
-
-  useEffect(() => {
-    if (!inventoryMode || inventory !== null || !robloxId) return
-    robloxInventoryApi
-      .fetchUserInventory(robloxId)
-      .then((res) => setInventory(res.items))
-      .catch((err: unknown) => setInventoryError(err instanceof Error ? err.message : 'Failed to load inventory'))
-  }, [inventoryMode, inventory, robloxId])
-
-  const { search, types, demand, trend, sort } = browse
-  const rows = useMemo<BrowseRow[]>(() => {
-    const filtered = filterAndSortItems(items, { search, types, demand, trend, sort })
-    if (!inventoryMode) return filtered.map((item) => ({ item, key: String(item.id) }))
-    if (!inventory) return []
-    const order = new Map(filtered.map((item, i) => [item.id, i]))
-    return inventory
-      .filter((row) => order.has(row.itemId))
-      .sort((a, b) => order.get(a.itemId)! - order.get(b.itemId)!)
-      .map((row) => ({
-        item: filtered[order.get(row.itemId)!],
-        key: `${row.itemId}:${row.duped}:${row.og}`,
-        condition: row.duped ? 'duped' : row.og ? 'og' : 'clean'
-      }))
-  }, [items, search, types, demand, trend, sort, inventoryMode, inventory])
-
-  return (
-    <section id="calculator-browse" className="scroll-mt-4">
-      <h2 className="mb-3 text-base font-semibold text-primary-text">
-        {inventoryMode ? 'Browse Inventory Items' : 'Browse Items'}
-        <span className="ml-2 text-sm font-normal text-tertiary-text">{rows.length}</span>
-      </h2>
-      {inventoryMode && !inventory && !inventoryError && (
-        <p className="py-6 text-center text-xs text-quaternary-text">Loading inventory…</p>
-      )}
-      {inventoryError && <p className="py-6 text-center text-xs text-form-error">{inventoryError}</p>}
-      {rows.length === 0 && (!inventoryMode || inventory) && (
-        <p className="py-6 text-center text-xs text-quaternary-text">No items match your filters.</p>
-      )}
-      <VirtualGrid
-        items={rows}
-        getKey={(row) => row.key}
-        scrollElement={scrollElement}
-        minColumnWidth={170}
-        estimateRowHeight={290}
-        renderItem={(row) => (
-          <BrowseItemCard
-            item={row.item}
-            fixedCondition={row.condition}
-            onAdd={(side, condition) => {
-              const { duped, og } = conditionFlags(condition)
-              composer.addItem(side, row.item, duped, og)
+    <>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            aria-label="Swap sides"
+            disabled={!hasItems}
+            onClick={() => setSides(requesting, offering)}
+            className={headerIconButton}
+          >
+            <SvgIcon d={SWAP_PATH} className="h-4 w-4" />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent>Swap sides</TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            aria-label="Clear"
+            disabled={!hasItems}
+            onClick={(e) => (e.shiftKey ? clear('both') : e.ctrlKey ? clear('offering') : setClearOpen(true))}
+            onContextMenu={(e) => {
+              if (!e.ctrlKey) return
+              e.preventDefault()
+              // macOS turns Ctrl+left-click into a context menu, so the button decides the side.
+              clear(e.button === 0 ? 'offering' : 'requesting')
             }}
-          />
-        )}
-      />
-    </section>
+            className={`${headerIconButton} hover:border-status-error/40 hover:bg-status-error/15 hover:text-status-error`}
+          >
+            <SvgIcon d={TRASH_PATH} className="h-4 w-4" />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent>Clear</TooltipContent>
+      </Tooltip>
+      <Dialog open={clearOpen} onOpenChange={setClearOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Clear calculator?</DialogTitle>
+          </DialogHeader>
+          <div className="px-5 py-4 text-sm text-secondary-text">
+            <p>Choose which side to clear.</p>
+            <p className="mt-3 text-xs text-quaternary-text">Skip this next time:</p>
+            <ul className="mt-1.5 space-y-1.5 text-xs text-quaternary-text">
+              <li>
+                <Kbd>Shift</Kbd> + click clears both sides
+              </li>
+              <li>
+                <Kbd>Ctrl</Kbd> + click clears Offering
+              </li>
+              <li>
+                <Kbd>Ctrl</Kbd> + right-click clears Requesting
+              </li>
+            </ul>
+          </div>
+          <div className="flex shrink-0 justify-end gap-2 border-t border-border-primary p-5">
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={offeringCount === 0}
+              onClick={() => clear('offering')}
+            >
+              Offering
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={requestingCount === 0}
+              onClick={() => clear('requesting')}
+            >
+              Requesting
+            </Button>
+            <Button type="button" size="sm" variant="destructive" onClick={() => clear('both')}>
+              Both
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }
 
 export function CalculatorScreen(): React.JSX.Element {
-  const { items } = useItems()
-  const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(null)
+  const { composer } = useCalculator()
+  const [drag, setDrag] = useState<DragState>(null)
 
   return (
     <div className="@container flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="flex h-[57px] shrink-0 items-center justify-between gap-3 border-b border-border-primary px-5">
         <h2 className="min-w-0 truncate text-sm font-semibold text-primary-text">Value Calculator</h2>
-        <ScanControls />
-      </div>
-      <div ref={setScrollElement} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 [scrollbar-gutter:stable]">
-        <div className="grid gap-4 @xl:grid-cols-2">
-          <SidePanel side="offering" items={items} />
-          <SidePanel side="requesting" items={items} />
+        <div className="flex items-center gap-3">
+          <ScanControls />
+          <div className="flex items-center gap-1.5 border-l border-border-primary pl-3">
+            <TradeActions />
+          </div>
         </div>
-        <SummaryBar />
-        <BrowseGrid items={items} scrollElement={scrollElement} />
       </div>
+      <div
+        onDragOver={(e) => drag && e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault()
+          if (drag) composer.removeAmount(drag.side, keyOf(drag.draft), drag.draft.amount)
+          setDrag(null)
+        }}
+        className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 [scrollbar-gutter:stable]"
+      >
+        <TradeSidePanel side="offering" drag={drag} setDrag={setDrag} />
+        <TradeSidePanel side="requesting" drag={drag} setDrag={setDrag} />
+        <SummaryBar />
+      </div>
+      {drag && (
+        <div className="pointer-events-none fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-xl border border-border-card bg-secondary-bg/90 px-3 py-2.5 text-xs text-secondary-text shadow-lg backdrop-blur-xl">
+          Drop on the other side to move it, or outside both sides to remove it
+        </div>
+      )}
     </div>
   )
 }

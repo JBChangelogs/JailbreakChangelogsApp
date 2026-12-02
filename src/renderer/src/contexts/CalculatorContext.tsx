@@ -1,13 +1,11 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
-import { useTabSet, useTabState } from '@renderer/contexts/TabsContext'
+import { useTabState } from '@renderer/contexts/TabsContext'
 import { useItems } from '@renderer/hooks/useItems'
 import { useTradeComposer, type TradeSide } from '@renderer/hooks/useTradeComposer'
 import { addItemToSide, sideValue, totalCount, type TradeItemDraft } from '@renderer/lib/tradeItemDraft'
 import { track } from '@renderer/lib/analytics'
 import { parseTradeScan, SCAN_TUNING, TradeScanError, type ScannedItem, type ScanResponse } from '@shared/tradeScan'
 import type { Item } from '@shared/item'
-import type { ItemBrowseFilters } from '@renderer/lib/itemBrowse'
-import type { ValueSort } from '@renderer/lib/itemValueUtils'
 
 type Composer = ReturnType<typeof useTradeComposer>
 type ScanSuccess = Extract<ScanResponse, { ok: true }>
@@ -21,48 +19,6 @@ interface CalculatorContextValue {
   requestingTotal: number
   // Parses a scan and fills both sides. Returns false if no items were found.
   applyScan: (response: ScanSuccess) => boolean
-  browse: BrowseState
-}
-
-export type BrowseSource = 'catalog' | 'inventory'
-
-export interface BrowseState extends ItemBrowseFilters {
-  source: BrowseSource
-  setSource: (source: BrowseSource) => void
-  setSearch: (search: string) => void
-  setSort: (sort: ValueSort) => void
-  toggleType: (type: string) => void
-  toggleDemand: (demand: string) => void
-  toggleTrend: (trend: string) => void
-  clearFilters: () => void
-}
-
-function useBrowseState(): BrowseState {
-  const [source, setSource] = useTabState<BrowseSource>('calculator.source', 'catalog')
-  const [search, setSearch] = useTabState('calculator.search', '')
-  const [sort, setSort] = useTabState<ValueSort>('calculator.sort', 'cash-desc')
-  const [types, toggleType, clearTypes] = useTabSet('calculator.types')
-  const [demand, toggleDemand, clearDemand] = useTabSet('calculator.demand')
-  const [trend, toggleTrend, clearTrend] = useTabSet('calculator.trend')
-  return {
-    source,
-    setSource,
-    search,
-    setSearch,
-    sort,
-    setSort,
-    types,
-    toggleType,
-    demand,
-    toggleDemand,
-    trend,
-    toggleTrend,
-    clearFilters: () => {
-      clearTypes()
-      clearDemand()
-      clearTrend()
-    }
-  }
 }
 
 const CalculatorContext = createContext<CalculatorContextValue | null>(null)
@@ -139,7 +95,6 @@ export function CalculatorProvider({
   // The calculator has no per-side cap, unlike trade ads.
   const composer = useTradeComposer(initial, Infinity)
   const [activeSide, setActiveSide] = useState<TradeSide>('offering')
-  const browse = useBrowseState()
   const { items } = useItems()
   const { offering, requesting, setSides } = composer
 
@@ -216,8 +171,7 @@ export function CalculatorProvider({
         setActiveSide,
         offeringTotal: sideValue(offering),
         requestingTotal: sideValue(requesting),
-        applyScan,
-        browse
+        applyScan
       }}
     >
       {children}

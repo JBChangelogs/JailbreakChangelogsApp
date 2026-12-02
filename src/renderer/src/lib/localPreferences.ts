@@ -6,7 +6,6 @@ const SETTINGS_PAGE_OPEN_KEY = 'jbcl:settings-page-open'
 const SETTINGS_PAGE_SECTION_KEY = 'jbcl:settings-page-section'
 const HIDE_JOINED_SERVERS_KEY = 'jbcl:hide-joined-servers'
 const BACKGROUND_ALERTS_NOTICE_KEY = 'jbcl:background-alerts-notice'
-const CLEAR_SHORTCUTS_EXPANDED_KEY = 'jbcl:clear-shortcuts-expanded'
 const NAVIGATION_MODE_KEY = 'jbcl:navigation-mode'
 const TABS_NOTICE_KEY = 'jbcl:tabs-notice'
 const OVERLAY_NOTICE_KEY = 'jbcl:overlay-notice'
@@ -57,14 +56,6 @@ export function getBackgroundAlertsNoticeVisible(): boolean {
 
 export function setBackgroundAlertsNoticeVisible(visible: boolean): void {
   setFlag(BACKGROUND_ALERTS_NOTICE_KEY, visible)
-}
-
-export function getClearShortcutsExpanded(): boolean {
-  return getFlag(CLEAR_SHORTCUTS_EXPANDED_KEY)
-}
-
-export function setClearShortcutsExpanded(expanded: boolean): void {
-  setFlag(CLEAR_SHORTCUTS_EXPANDED_KEY, expanded)
 }
 
 export function getTabsNoticeVisible(): boolean {

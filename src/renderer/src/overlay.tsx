@@ -18,7 +18,6 @@ import { ValuesScreen } from './components/values/ValuesScreen'
 import { ValuesSidebarFilters } from './components/values/ValuesSidebarFilters'
 import { CalculatorProvider } from './contexts/CalculatorContext'
 import { CalculatorScreen } from './components/calculator/CalculatorScreen'
-import { CalculatorSidebar } from './components/calculator/CalculatorSidebar'
 import { TradesProvider } from './contexts/TradesContext'
 import { TradesScreen } from './components/trading/TradesScreen'
 import { TradesSidebar } from './components/trading/TradesSidebar'
@@ -472,7 +471,7 @@ function FeatureContent({ type, chat, onMessageUser }: { type: Feature; chat: Ch
     case 'values':
       return <ValuesProvider><Split sidebar={<ValuesSidebarFilters />} main={<ValuesScreen />} /></ValuesProvider>
     case 'calculator':
-      return <CalculatorProvider autoScan><Split sidebar={<CalculatorSidebar />} main={<CalculatorScreen />} /></CalculatorProvider>
+      return <CalculatorProvider autoScan><CalculatorScreen /></CalculatorProvider>
     case 'trades':
       return <TradesProvider><Split sidebar={<TradesSidebar />} main={<TradesScreen onMessageUser={onMessageUser} />} /></TradesProvider>
     case 'messages':

@@ -31,7 +31,6 @@ import { ValuesSidebarFilters } from '@renderer/components/values/ValuesSidebarF
 import { DupeFinderProvider } from '@renderer/contexts/DupeFinderContext'
 import { CalculatorProvider } from '@renderer/contexts/CalculatorContext'
 import { CalculatorScreen } from '@renderer/components/calculator/CalculatorScreen'
-import { CalculatorSidebar } from '@renderer/components/calculator/CalculatorSidebar'
 import { DupeFinderScreen } from '@renderer/components/dupefinder/DupeFinderScreen'
 import { DupeFinderSidebar } from '@renderer/components/dupefinder/DupeFinderSidebar'
 import { NewTabPage } from '@renderer/components/NewTabPage'
@@ -256,7 +255,7 @@ export function HomeScreen(): React.JSX.Element {
       <div className="flex h-full flex-1 min-w-0">
         <div
           className={`flex h-full w-64 shrink-0 flex-col border-r border-border-primary bg-secondary-bg ${
-            activeType === 'home' && mode !== 'simple' ? 'hidden' : ''
+            (activeType === 'home' || activeType === 'calculator') && mode !== 'simple' ? 'hidden' : ''
           }`}
         >
           {mode === 'simple' && <NavBar activeTab={activeType} onSelect={(type) => open(type)} unreadCount={unread} />}
@@ -368,7 +367,7 @@ const TabContent = memo(function TabContent({
   )
   if (tab.type === 'calculator') {
     return (
-      <CalculatorProvider autoScan={autoScan}>{shown && pane(<CalculatorSidebar />, <CalculatorScreen />)}</CalculatorProvider>
+      <CalculatorProvider autoScan={autoScan}>{shown && pane(null, <CalculatorScreen />)}</CalculatorProvider>
     )
   }
   if (!shown) return null

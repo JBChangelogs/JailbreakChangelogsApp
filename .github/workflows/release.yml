@@ -2,6 +2,11 @@ name: Release
 
 on:
   workflow_dispatch:
+    inputs:
+      skip_macos:
+        description: Skip the macOS build
+        type: boolean
+        default: false
 
 concurrency: release
 
@@ -10,19 +15,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows-latest
-            ort: win32-x64
-            args: --bundles nsis --features tray
-            bundle: src-tauri/target/release/bundle
-          - os: ubuntu-22.04
-            ort: linux-x64
-            args: --bundles appimage,deb,rpm
-            bundle: src-tauri/target/release/bundle
-          - os: macos-latest
-            ort: darwin-arm64
-            args: --target universal-apple-darwin --bundles app,dmg
-            bundle: src-tauri/target/universal-apple-darwin/release/bundle
+        include: >-
+          ${{ fromJSON(format('[{0},{1}{2}]',
+            '{"os":"windows-latest","ort":"win32-x64","args":"--bundles nsis --features tray","bundle":"src-tauri/target/release/bundle"}',
+            '{"os":"ubuntu-22.04","ort":"linux-x64","args":"--bundles appimage,deb,rpm","bundle":"src-tauri/target/release/bundle"}',
+            !inputs.skip_macos && ',{"os":"macos-latest","ort":"darwin-arm64","args":"--target universal-apple-darwin --bundles app,dmg","bundle":"src-tauri/target/universal-apple-darwin/release/bundle"}' || '')) }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -153,6 +150,7 @@ jobs:
           version=$(node -p "require('./package.json').version")
           sha=$(sha256sum dist-tauri/JBCLSetup.deb | cut -d' ' -f1)
           sed -e "s/^pkgver=.*/pkgver=$version/" -e "s/^sha256sums=.*/sha256sums=('$sha')/" build/aur/PKGBUILD > dist-tauri/PKGBUILD
-          gh release create "v$version" dist-tauri/JBCLSetup.exe dist-tauri/JBCLSetup.AppImage dist-tauri/JBCLSetup.deb \
-            dist-tauri/JBCLSetup.rpm dist-tauri/PKGBUILD dist-tauri/JBCLSetup.dmg \
+          files="dist-tauri/JBCLSetup.exe dist-tauri/JBCLSetup.AppImage dist-tauri/JBCLSetup.deb dist-tauri/JBCLSetup.rpm dist-tauri/PKGBUILD"
+          [ -f dist-tauri/JBCLSetup.dmg ] && files="$files dist-tauri/JBCLSetup.dmg"
+          gh release create "v$version" $files \
             --title "v$version" --notes-file release-notes.md --target "$GITHUB_SHA"

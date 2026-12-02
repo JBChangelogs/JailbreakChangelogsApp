@@ -57,6 +57,15 @@ export function notesSince(notes: string, currentVersion: string | undefined): s
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
   {
+    version: '0.13.0',
+    date: '2026-12-02',
+    added: [
+      'Overlay hotkeys: right-click any button in the overlay dock and press a key to bind it, then press that key to open or close that window',
+      'Settings in the overlay: open them from the gear in the top bar'
+    ],
+    fixed: ['Dragging items in the overlay calculator']
+  },
+  {
     version: '0.12.0',
     date: '2026-12-02',
     added: [

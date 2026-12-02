@@ -87,6 +87,7 @@ fn build(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .skip_taskbar(true)
         .resizable(false)
         .shadow(false)
+        .disable_drag_drop_handler()
         .visible(false);
     #[cfg(windows)]
     let builder = builder

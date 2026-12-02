@@ -63,6 +63,9 @@ export const APP_CHANGELOG: AppChangelogEntry[] = [
       'Overlay hotkeys: right-click any button in the overlay dock and press a key to bind it, then press that key to open or close that window',
       'Settings in the overlay: open them from the gear in the top bar'
     ],
+    changed: [
+      'Dragging a stacked calculator item takes one copy at a time; scroll while dragging to carry more or fewer'
+    ],
     fixed: [
       'Dragging items in the overlay calculator',
       'Dragging a calculator item off the window now removes it, instead of doing nothing or getting stuck'

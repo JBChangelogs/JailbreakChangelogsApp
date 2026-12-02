@@ -674,7 +674,7 @@ function Dock({
         const badge = type === 'messages' ? unread : 0
         return (
           <div key={type} className="relative">
-            <Tooltip open={binding ? false : undefined}>
+            <Tooltip>
               <TooltipTrigger asChild>
                 <button
                   type="button"
@@ -693,9 +693,11 @@ function Dock({
                   {active && <span className="absolute -bottom-1.5 size-1 rounded-full bg-button-info" />}
                 </button>
               </TooltipTrigger>
-              <TooltipContent side="top" sideOffset={12}>
-                <HotkeyHint label={active ? `Close ${label}` : label} hotkey={hotkeys[type]} />
-              </TooltipContent>
+              {!binding && (
+                <TooltipContent side="top" sideOffset={12}>
+                  <HotkeyHint label={active ? `Close ${label}` : label} hotkey={hotkeys[type]} />
+                </TooltipContent>
+              )}
             </Tooltip>
             {binding === type && <BindPrompt label={label} className="bottom-full left-1/2 mb-4 -translate-x-1/2" />}
           </div>
@@ -736,6 +738,9 @@ function Overlay(): React.JSX.Element {
   const [ghost, setGhost] = useState<React.ComponentProps<typeof CardGhost> | null>(null)
   const ghostSource = useRef<Window | null>(null)
   const dragging = !!ghost
+  useEffect(() => {
+    if (ghost && ghostSource.current?.closed !== false) setGhost(null)
+  }, [windows, ghost])
   useEffect(() => {
     if (!dragging) return undefined
     const onWheel = (e: WheelEvent): void => {
@@ -884,7 +889,7 @@ function Overlay(): React.JSX.Element {
           <div className="h-7 w-px bg-border-primary" />
           {hasAccess && (
             <div className="relative">
-              <Tooltip open={binding ? false : undefined}>
+              <Tooltip>
                 <TooltipTrigger asChild>
                   <button
                     type="button"
@@ -897,9 +902,11 @@ function Overlay(): React.JSX.Element {
                     <HotkeyBadge hotkey={hotkeys.settings} />
                   </button>
                 </TooltipTrigger>
-                <TooltipContent side="bottom">
-                  <HotkeyHint label="Settings" hotkey={hotkeys.settings} />
-                </TooltipContent>
+                {!binding && (
+                  <TooltipContent side="bottom">
+                    <HotkeyHint label="Settings" hotkey={hotkeys.settings} />
+                  </TooltipContent>
+                )}
               </Tooltip>
               {binding === 'settings' && <BindPrompt label="Settings" className="top-full right-0 mt-3" />}
             </div>

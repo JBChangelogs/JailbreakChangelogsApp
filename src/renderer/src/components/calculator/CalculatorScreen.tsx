@@ -281,11 +281,12 @@ function DragGhost({ drag }: { drag: NonNullable<DragState> }): React.JSX.Elemen
   const { items } = useItems()
   const item = items.find((i) => String(i.id) === drag.draft.id)
   const removing = drag.over === null
+  const carried = { ...drag.draft, amount: drag.count }
 
   useEffect(() => {
     if (!IN_OVERLAY) return
     const frame = window.frameElement?.getBoundingClientRect()
-    const ghost = { draft: drag.draft, item, removing, x: drag.x + (frame?.left ?? 0), y: drag.y + (frame?.top ?? 0) }
+    const ghost = { draft: carried, item, removing, x: drag.x + (frame?.left ?? 0), y: drag.y + (frame?.top ?? 0) }
     window.parent.postMessage({ kind: 'overlay:drag-ghost', ghost }, location.origin)
   })
   useEffect(
@@ -297,9 +298,10 @@ function DragGhost({ drag }: { drag: NonNullable<DragState> }): React.JSX.Elemen
 
   return (
     <>
-      {!IN_OVERLAY && <CardGhost draft={drag.draft} item={item} removing={removing} x={drag.x} y={drag.y} />}
-      <div className="pointer-events-none fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-xl border border-border-card bg-secondary-bg/90 px-3 py-2.5 text-xs text-secondary-text shadow-lg backdrop-blur-xl">
-        Drop on the other side to move it, or anywhere else to remove it. Esc to cancel.
+      {!IN_OVERLAY && <CardGhost draft={carried} item={item} removing={removing} x={drag.x} y={drag.y} />}
+      <div className="pointer-events-none fixed bottom-4 left-1/2 z-50 -translate-x-1/2 whitespace-nowrap rounded-xl border border-border-card bg-secondary-bg/90 px-3 py-2.5 text-xs text-secondary-text shadow-lg backdrop-blur-xl">
+        Drop on the other side to move it, or anywhere else to remove it.
+        {drag.draft.amount > 1 && ` Scroll to carry more or fewer (${drag.count} of ${drag.draft.amount}).`} Esc to cancel.
       </div>
     </>
   )

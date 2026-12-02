@@ -734,6 +734,17 @@ function Overlay(): React.JSX.Element {
   const [hotkeys, setHotkeys] = useState(getOverlayHotkeys)
   const [binding, setBinding] = useState<WindowType | null>(null)
   const [ghost, setGhost] = useState<React.ComponentProps<typeof CardGhost> | null>(null)
+  const ghostSource = useRef<Window | null>(null)
+  const dragging = !!ghost
+  useEffect(() => {
+    if (!dragging) return undefined
+    const onWheel = (e: WheelEvent): void => {
+      e.preventDefault()
+      ghostSource.current?.postMessage({ kind: 'overlay:drag-wheel', deltaY: e.deltaY }, location.origin)
+    }
+    window.addEventListener('wheel', onWheel, { passive: false })
+    return () => window.removeEventListener('wheel', onWheel)
+  }, [dragging])
   const topZ = windows.reduce((max, w) => Math.max(max, w.z), 0)
 
   useEffect(() => {
@@ -791,7 +802,10 @@ function Overlay(): React.JSX.Element {
         key?: string
         ghost?: React.ComponentProps<typeof CardGhost> | null
       }
-      if (data.kind === 'overlay:drag-ghost') setGhost(data.ghost ?? null)
+      if (data.kind === 'overlay:drag-ghost') {
+        ghostSource.current = (e.source as Window | null) ?? null
+        setGhost(data.ghost ?? null)
+      }
       if (data.kind === 'overlay:focus' && data.feature) focus(data.feature)
       if (data.kind === 'overlay:message-user' && data.userId) messageUser(data.userId)
       if (data.kind === 'overlay:key' && data.key && !binding) {

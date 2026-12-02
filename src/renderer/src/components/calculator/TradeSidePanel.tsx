@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Button } from '@renderer/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
 import {
@@ -17,7 +17,14 @@ import {
   handleImageError,
   parseCashValue
 } from '@renderer/lib/itemValueUtils'
-import { sideValue, totalCount, type TradeItemDraft, type TradeItemDraftKey } from '@renderer/lib/tradeItemDraft'
+import {
+  addRowToSide,
+  removeAmountFromSide,
+  sideValue,
+  totalCount,
+  type TradeItemDraft,
+  type TradeItemDraftKey
+} from '@renderer/lib/tradeItemDraft'
 import { useCalculator } from '@renderer/contexts/CalculatorContext'
 import { useItems } from '@renderer/hooks/useItems'
 import { getCustomTradeTypeIconUrl, isCustomTradeItemId } from '@shared/trading'
@@ -26,7 +33,7 @@ import type { TradeSide } from '@renderer/hooks/useTradeComposer'
 import { ItemPicker } from './ItemPicker'
 
 export type Condition = 'clean' | 'duped' | 'og'
-export type DragState = { side: TradeSide; draft: TradeItemDraft; x: number; y: number; over: TradeSide | null } | null
+export type DragState = { side: TradeSide; draft: TradeItemDraft; count: number; x: number; y: number; over: TradeSide | null } | null
 
 const sideAt = (x: number, y: number): TradeSide | null =>
   (document.elementFromPoint(x, y)?.closest('[data-side]')?.getAttribute('data-side') as TradeSide | null | undefined) ?? null
@@ -247,9 +254,14 @@ export function CardGhost({
   x: number
   y: number
 }): React.JSX.Element {
+  const [lifted, setLifted] = useState(false)
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setLifted(true))
+    return () => cancelAnimationFrame(frame)
+  }, [])
   return (
     <div
-      className={`pointer-events-none fixed z-[2000] flex ${CARD_SIZE} -translate-x-1/2 -translate-y-1/2 rotate-2 flex-col overflow-hidden rounded-xl border bg-secondary-bg shadow-2xl ${removing ? 'border-status-error' : 'border-border-focus'}`}
+      className={`pointer-events-none fixed z-[2000] flex ${CARD_SIZE} -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border bg-secondary-bg shadow-2xl transition-[rotate,scale,border-color] duration-200 ease-out ${lifted ? 'scale-105 rotate-3' : ''} ${removing ? 'border-status-error' : 'border-border-focus'}`}
       style={{ left: x, top: y }}
     >
       <CardFace draft={draft} item={item} />
@@ -287,23 +299,52 @@ export function TradeSidePanel({
     el.setPointerCapture(e.pointerId)
     const x0 = e.clientX
     const y0 = e.clientY
+    let x = x0
+    let y = y0
     let started = false
     let over: TradeSide | null = side
+    let count = 1
+    const show = (): void => setDrag({ side, draft, count, x, y, over })
     const move = (ev: PointerEvent): void => {
       if (!started && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return
       started = true
-      over = sideAt(ev.clientX, ev.clientY)
-      setDrag({ side, draft, x: ev.clientX, y: ev.clientY, over })
+      x = ev.clientX
+      y = ev.clientY
+      over = sideAt(x, y)
+      show()
     }
-    const stop = (drop: PointerEvent | null): void => {
+    const scroll = (deltaY: number): void => {
+      const next = Math.min(draft.amount, Math.max(1, count + (deltaY < 0 ? 1 : -1)))
+      if (!started || deltaY === 0 || next === count) return
+      count = next
+      show()
+    }
+    const wheel = (ev: WheelEvent): void => {
+      if (!started) return
+      ev.preventDefault()
+      scroll(ev.deltaY)
+    }
+    const forwarded = (ev: MessageEvent): void => {
+      const data = ev.data as { kind?: string; deltaY?: number }
+      if (ev.origin === location.origin && data.kind === 'overlay:drag-wheel') scroll(data.deltaY ?? 0)
+    }
+    const drop = (target: TradeSide | null): void => {
+      const key = keyOf(draft)
+      if (target === null) return composer.removeAmount(side, key, count)
+      const from = removeAmountFromSide(giving ? composer.offering : composer.requesting, key, count)
+      const to = addRowToSide(giving ? composer.requesting : composer.offering, { ...draft, amount: count }, Infinity)
+      composer.setSides(giving ? from : to, giving ? to : from)
+    }
+    const stop = (end: PointerEvent | null): void => {
       el.removeEventListener('pointermove', move)
       el.removeEventListener('pointerup', up)
       el.removeEventListener('pointercancel', cancel)
       window.removeEventListener('keydown', key, true)
-      if (started && drop) {
-        over = sideAt(drop.clientX, drop.clientY)
-        if (over === null) composer.removeAmount(side, keyOf(draft), draft.amount)
-        else if (over !== side) composer.moveToOtherSide(side, keyOf(draft))
+      window.removeEventListener('wheel', wheel)
+      window.removeEventListener('message', forwarded)
+      if (started && end) {
+        const target = sideAt(end.clientX, end.clientY)
+        if (target !== side) drop(target)
       }
       setDrag(null)
     }
@@ -319,6 +360,8 @@ export function TradeSidePanel({
     el.addEventListener('pointerup', up)
     el.addEventListener('pointercancel', cancel)
     window.addEventListener('keydown', key, true)
+    window.addEventListener('wheel', wheel, { passive: false })
+    window.addEventListener('message', forwarded)
   }
 
   return (
@@ -372,7 +415,7 @@ export function TradeSidePanel({
                 draft={draft}
                 item={byId.get(draft.id)}
                 side={side}
-                dragging={drag?.draft === draft}
+                dragging={drag?.draft === draft && drag.count === draft.amount}
                 onGrab={(e) => grab(e, draft)}
               />
             ))}

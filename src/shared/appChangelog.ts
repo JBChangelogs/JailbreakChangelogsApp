@@ -57,6 +57,20 @@ export function notesSince(notes: string, currentVersion: string | undefined): s
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
   {
+    version: '0.14.0',
+    date: '2026-12-25',
+    added: [
+      'Robbery map: see open robberies on the Jailbreak map, with trains, ships and planes moving along their routes. Click a marker to see its servers and join. Switch back to the list from the top bar',
+      'Hyperchrome presets in the robbery sidebar: pick a hyperchrome to see the robberies that drop it',
+      'Combo filters for servers where Museum or Jewelry is open alongside the Power Plant',
+      'Robbery cards show the bank floor and how many tomb gems are left'
+    ],
+    changed: [
+      'Reworked the robbery sidebar: robberies are split into places and moving ones, server size is a quick switch, and sorting is a single Newest/Oldest button',
+      'Trains, ships and planes that have left the map no longer show in the tracker'
+    ]
+  },
+  {
     version: '0.13.0',
     date: '2026-12-02',
     added: [

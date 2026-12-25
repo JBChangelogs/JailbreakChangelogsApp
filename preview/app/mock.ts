@@ -158,12 +158,18 @@ function robbery(marker_name: string, name: string, status: number, minutesAgo: 
 const regions: Record<string, ServerRegionData> = {}
 const robberies = [
   robbery('Casino', 'Crown Jewel', 2, 0.2, 6, 3, region('Ashburn', 'Virginia', 'United States', 'US'), { casino_code: '4817', casino_time: now + 154 }),
-  robbery('Bank', 'Rising City Bank', 1, 0.6, 9, 4, region('Frankfurt', 'Hesse', 'Germany', 'DE')),
-  robbery('CargoPlane', 'Cargo Plane', 1, 1, 4, 2, region('Dallas', 'Texas', 'United States', 'US'), { plane_time: now + 131 }),
+  robbery('Bank', 'Rising City Bank', 1, 0.6, 9, 4, region('Frankfurt', 'Hesse', 'Germany', 'DE'), { floor: '2CorporateOffices' }),
+  robbery('Bank', 'Rising City Bank', 1, 1.4, 5, 3, region('London', 'England', 'United Kingdom', 'GB')),
+  robbery('CargoPlane', 'Cargo Plane', 1, 1, 4, 2, region('Dallas', 'Texas', 'United States', 'US'), { plane_time: now + 131, map_kind: 'cargo_plane', map_born: now - 40 }),
+  robbery('TrainCargo', 'Cargo Train', 1, 1.2, 6, 2, region('Chicago', 'Illinois', 'United States', 'US'), { map_kind: 'cargo_train', map_born: now - 70 }),
+  robbery('TrainPassenger', 'Passenger Train', 1, 2.5, 4, 4, region('Paris', 'Ile-de-France', 'France', 'FR'), { map_kind: 'passenger_train', map_born: now - 120 }),
+  robbery('CargoShip', 'Cargo Ship', 1, 3.5, 3, 2, region('Tokyo', 'Tokyo', 'Japan', 'JP'), { map_kind: 'cargo_ship', map_born: now - 150 }),
+  robbery('Tomb', 'Tomb', 1, 1.8, 2, 1, region('Toronto', 'Ontario', 'Canada', 'CA'), { gems_left: 4, gems_total: 6 }),
   robbery('Museum', 'Museum', 1, 2, 7, 5, region('Amsterdam', 'North Holland', 'Netherlands', 'NL')),
   robbery('Mansion', 'Mansion', 2, 3, 11, 6, region('Los Angeles', 'California', 'United States', 'US')),
   robbery('PowerPlant', 'Power Plant', 1, 4, 3, 1, region('Singapore', 'Central', 'Singapore', 'SG')),
   robbery('MoneyTruck', 'Bank Truck', 1, 5, 5, 2, region('Warsaw', 'Mazovia', 'Poland', 'PL')),
+  robbery('MoneyTruck', 'Bank Truck', 2, 0.4, 4, 3, region('Madrid', 'Madrid', 'Spain', 'ES'), { truck_x: -260, truck_z: 1630 }),
   robbery('Jewelry', 'Jewelry Store', 1, 6, 8, 4, region('Sydney', 'New South Wales', 'Australia', 'AU'))
 ]
 

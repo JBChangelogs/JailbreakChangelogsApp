@@ -8,6 +8,7 @@ import { ServerRoster } from '@renderer/components/tracker/ServerRoster'
 import {
   buildRobloxServerDeepLink,
   formatServerTime,
+  getRobberyDetail,
   isValidCasinoCode,
   robberyImageUrl,
   robberyMarkerToDisplayName
@@ -84,6 +85,22 @@ function HourglassIcon({ className }: { className?: string }): React.JSX.Element
   )
 }
 
+function GemIcon({ className }: { className?: string }): React.JSX.Element {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M6 3h12l4 6-10 13L2 9ZM11 3 8 9l4 13 4-13-3-6M2 9h20" />
+    </svg>
+  )
+}
+
+function LayersIcon({ className }: { className?: string }): React.JSX.Element {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
+      <path d="m12 2 10 5-10 5L2 7Zm-10 10 10 5 10-5M2 17l10 5 10-5" />
+    </svg>
+  )
+}
+
 function isTrainNearClose(robbery: RobberyData): boolean {
   return (
     (robbery.marker_name === 'TrainPassenger' || robbery.marker_name === 'TrainCargo') &&
@@ -133,7 +150,15 @@ function StatusBadge({ robbery, planeCountdown }: { robbery: RobberyData; planeC
   }
 }
 
-export function RobberyCard({ robbery, compact = false }: { robbery: RobberyData; compact?: boolean }): React.JSX.Element {
+export function RobberyCard({
+  robbery,
+  compact = false,
+  onMap = false
+}: {
+  robbery: RobberyData
+  compact?: boolean
+  onMap?: boolean
+}): React.JSX.Element {
   const [isJoining, setIsJoining] = useState(false)
   const [planeCountdown, setPlaneCountdown] = useState<string | null>(null)
   const [casinoCountdown, setCasinoCountdown] = useState<string | null>(null)
@@ -189,6 +214,24 @@ export function RobberyCard({ robbery, compact = false }: { robbery: RobberyData
   }
 
   const players = robbery.server?.players ?? []
+  const detail = getRobberyDetail(robbery)
+  const badges = (
+    <>
+      {alreadyJoined && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span className="flex h-6 w-6 items-center justify-center rounded-md border border-white/40 bg-status-success text-button-success-text shadow-md ring-1 ring-black/20">
+              <CheckIcon className="h-3.5 w-3.5" />
+            </span>
+          </TooltipTrigger>
+          <TooltipContent>You've already joined this server</TooltipContent>
+        </Tooltip>
+      )}
+      {!(onMap && robbery.marker_name === 'CargoPlane' && planeCountdown) && (
+        <StatusBadge robbery={robbery} planeCountdown={planeCountdown} />
+      )}
+    </>
+  )
   const showCasinoExtras =
     robbery.metadata?.casino_code ||
     (robbery.marker_name === 'Casino' && robbery.status === 2 && robbery.metadata?.casino_time && casinoCountdown)
@@ -197,29 +240,20 @@ export function RobberyCard({ robbery, compact = false }: { robbery: RobberyData
     <div
       className={`flex h-full w-full overflow-hidden rounded-2xl border-2 border-border-card bg-secondary-bg transition-shadow duration-300 hover:shadow-lg ${compact ? 'flex-row' : 'flex-col'}`}
     >
-      <div
-        className={`relative shrink-0 overflow-hidden bg-tertiary-bg ${compact ? 'w-40 self-stretch' : 'w-full'}`}
-        style={compact ? undefined : { aspectRatio: '16 / 9' }}
-      >
-        <img src={imageUrl} alt={displayName} className="h-full w-full object-cover" draggable={false} />
-        <div className="absolute top-2 right-2 flex items-center gap-1.5">
-          {alreadyJoined && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span className="flex h-6 w-6 items-center justify-center rounded-md border border-white/40 bg-status-success text-button-success-text shadow-md ring-1 ring-black/20">
-                  <CheckIcon className="h-3.5 w-3.5" />
-                </span>
-              </TooltipTrigger>
-              <TooltipContent>You've already joined this server</TooltipContent>
-            </Tooltip>
-          )}
-          <StatusBadge robbery={robbery} planeCountdown={planeCountdown} />
+      {!onMap && (
+        <div
+          className={`relative shrink-0 overflow-hidden bg-tertiary-bg ${compact ? 'w-40 self-stretch' : 'w-full'}`}
+          style={compact ? undefined : { aspectRatio: '16 / 9' }}
+        >
+          <img src={imageUrl} alt={displayName} className="h-full w-full object-cover" draggable={false} />
+          <div className="absolute top-2 right-2 flex items-center gap-1.5">{badges}</div>
         </div>
-      </div>
+      )}
 
       <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-2.5">
         <div className="flex items-start justify-between gap-1.5">
           <h3 className="min-w-0 flex-1 truncate text-sm font-semibold text-primary-text">{displayName}</h3>
+          {onMap && <div className="flex shrink-0 items-center gap-1.5">{badges}</div>}
         </div>
 
         <div className="flex items-center gap-1.5 text-xs text-secondary-text">
@@ -229,6 +263,13 @@ export function RobberyCard({ robbery, compact = false }: { robbery: RobberyData
 
         <InlineTeamPlayers players={players} />
         {jobId && <ServerRoster roster={getRoster(jobId)} />}
+
+        {detail && (
+          <div className="flex items-center gap-1.5 text-xs text-secondary-text">
+            {detail.kind === 'gems' ? <GemIcon className="h-4 w-4 shrink-0" /> : <LayersIcon className="h-4 w-4 shrink-0" />}
+            <span className="truncate font-medium text-primary-text">{detail.text}</span>
+          </div>
+        )}
 
         <div className="flex items-center gap-1.5 text-xs text-secondary-text">
           <MapPinIcon className="h-4 w-4 shrink-0" />

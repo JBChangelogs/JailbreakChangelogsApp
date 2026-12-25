@@ -7,6 +7,20 @@ export const HYPERCHROME_PITY_SMALL = HYPERCHROME_CHANCE_DENOMINATORS.map((d) =>
   Math.ceil((d / SMALL_SERVER_ODDS_MULTIPLIER) * PITY_MULTIPLIER)
 )
 
+export const HYPERCHROMES = [
+  { name: 'HyperRed', robbery: 'Tomb', markers: ['Tomb'], hsl: '358, 99%, 53%' },
+  { name: 'HyperOrange', robbery: 'Museum', markers: ['Museum'], hsl: '45, 87%, 66%' },
+  { name: 'HyperYellow', robbery: 'Cargo Train / Passenger Train', markers: ['TrainCargo', 'TrainPassenger'], hsl: '57, 99%, 59%' },
+  { name: 'HyperGreen', robbery: 'Bank', markers: ['Bank'], hsl: '119, 100%, 60%' },
+  { name: 'HyperDiamond', robbery: 'Jewelry Store', markers: ['Jewelry'], hsl: '180, 99%, 51%' },
+  { name: 'HyperBlue', robbery: 'Cargo Plane', markers: ['CargoPlane'], hsl: '275, 99%, 52%' },
+  { name: 'HyperPurple', robbery: 'Power Plant', markers: ['PowerPlant'], hsl: '296, 88%, 78%' },
+  { name: 'HyperPink', robbery: 'Crown Jewel', markers: ['Casino'], hsl: '327, 93%, 54%' }
+] as const
+
+export const hyperchromeJarUrl = (name: string): string =>
+  `https://assets.jailbreakchangelogs.com/assets/images/items/hyperchromes/jars/${name}.webp`
+
 export type HyperchromeLevel = 0 | 1 | 2 | 3 | 4
 
 const pityBase = (level: HyperchromeLevel, small: boolean): number =>

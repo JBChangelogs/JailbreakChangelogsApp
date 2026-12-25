@@ -26,6 +26,8 @@ export interface RobberyPlayer {
   gamepasses: string[]
 }
 
+export type RobberyMapKind = 'cargo_ship' | 'cargo_plane' | 'cargo_train' | 'passenger_train'
+
 export interface RobberyData {
   marker_name: string
   name: string
@@ -35,6 +37,14 @@ export interface RobberyData {
     casino_code?: string
     plane_time?: number
     casino_time?: number
+    map_kind?: RobberyMapKind
+    map_born?: number
+    map_route?: number
+    floor?: string
+    truck_x?: number
+    truck_z?: number
+    gems_left?: number
+    gems_total?: number
   } | null
   job_id: string
   server_time: number

@@ -313,9 +313,11 @@ const SCENES: { chapter: string; id: string; tab: string; dur: number; play: (g:
   {
     chapter: 'Robberies', id: 'tracker', tab: 'Robbery & Bounty Tracker', dur: 15000,
     async play(g) {
+      const marker = await find('button[data-map-marker][aria-label^="Bank, "]', g)
+      await sleep(1800, g)
+      await moveTo(marker, g); await click(marker, g)
       const join = await find(() => button('Join'), g)
       await sleep(1400, g)
-      await scrollThrough(g)
       await moveTo(join, g); await click(join, g)
       app().preview.robloxActivity(JAILBREAK, JOB)
       await sleep(2800, g)
@@ -429,10 +431,10 @@ const FEATURES: Record<string, { title: string; description: string; points: str
   },
   Robberies: {
     title: 'Find an open robbery and join in one click',
-    description: 'A live grid of open robberies across Jailbreak servers, with a Bounties tab next to it.',
+    description: 'A live map of open robberies across Jailbreak servers, with trains, ships and planes moving along their routes, and a Bounties tab next to it.',
     points: [
-      "Each card shows the criminal and cop count, who's already joined, the server's location, and a Join button. Casinos show their code when one is available, and Cargo Planes show a departure countdown.",
-      "Filter by server size and country, sort by when a robbery was logged, and hide servers you've already joined.",
+      "Click a marker to see its servers. Each card shows the criminal and cop count, who's already joined, the server's location, and a Join button. Casinos show their code when one is available, and Cargo Planes show a departure countdown.",
+      "Pick a hyperchrome to see the robberies that drop it, find servers with two robberies open at once, filter by server size and country, and hide servers you've already joined.",
       "Turn on the bell next to any robbery in the sidebar to get an alert when it opens. Alerts keep working while you're on other tabs."
     ]
   },

@@ -11,6 +11,8 @@ import { useCommonRegions } from '@renderer/hooks/useCommonRegions'
 import { getHideJoinedServersEnabled, setHideJoinedServersEnabled } from '@renderer/lib/localPreferences'
 import type { RobberyData, ServerRegionData } from '@shared/robbery'
 import { useStableValue } from '@renderer/hooks/useStableValue'
+import { dropFinishedRoutes, robberyKey } from '@renderer/components/robbery/mapMarkers'
+import { comboServerIds, ROBBERY_COMBOS } from '@renderer/lib/robberyUtils'
 
 interface RobberyTrackerContextValue {
   robberies: RobberyData[]
@@ -24,7 +26,10 @@ interface RobberyTrackerContextValue {
   reconnectFromBan: () => void
   selectedTypes: Set<string>
   toggleType: (markerName: string) => void
+  setTypes: (markerNames: readonly string[]) => void
   clearTypes: () => void
+  selectedCombos: Set<string>
+  toggleCombo: (id: string) => void
   serverSize: ServerSizeFilter
   setServerSize: (value: ServerSizeFilter) => void
   timeSort: TimeSort
@@ -60,7 +65,7 @@ export function RobberyTrackerProvider({
 }): React.JSX.Element {
   const { user } = useCurrentUser()
   const {
-    data: robberies,
+    data: liveRobberies,
     joinRosters,
     send: sendTrackerMessage,
     isConnecting,
@@ -72,10 +77,11 @@ export function RobberyTrackerProvider({
     reconnectFromBan,
     checkBanStatus
   } = useRobberyTrackerWebSocket(enabled, user?.id)
+  const robberies = useMemo(() => dropFinishedRoutes(liveRobberies), [liveRobberies])
   useRobberyAlerts(robberies, onAlertClick)
 
   const filters = useRobberyFilters()
-  const { selectedTypes, serverSize, timeSort, searchQuery, selectedCountries } = filters
+  const { selectedTypes, selectedCombos, serverSize, timeSort, searchQuery, selectedCountries } = filters
   const {
     counts: joinHistory,
     totalJoined,
@@ -161,6 +167,18 @@ export function RobberyTrackerProvider({
       filtered = filtered.filter((r) => selectedTypes.has(r.marker_name))
     }
 
+    if (selectedCombos.size > 0) {
+      const keep = new Set<string>()
+      for (const combo of ROBBERY_COMBOS) {
+        if (!selectedCombos.has(combo.id)) continue
+        const servers = comboServerIds(filtered, combo.types)
+        for (const r of filtered) {
+          if ((combo.types as readonly string[]).includes(r.marker_name) && servers.has(r.server?.job_id || r.job_id)) keep.add(robberyKey(r))
+        }
+      }
+      filtered = filtered.filter((r) => keep.has(robberyKey(r)))
+    }
+
     if (selectedCountries.size > 0) {
       filtered = filtered.filter((r) => {
         const country = resolveCountry(r)
@@ -181,6 +199,7 @@ export function RobberyTrackerProvider({
     robberies,
     serverSize,
     selectedTypes,
+    selectedCombos,
     selectedCountries,
     searchQuery,
     timeSort,

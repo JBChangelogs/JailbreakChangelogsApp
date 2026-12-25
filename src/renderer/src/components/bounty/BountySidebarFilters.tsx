@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
 import { SidebarHeader } from '@renderer/components/ui/sidebar-header'
 import { SearchInput } from '@renderer/components/ui/search-input'
-import { Switch } from '@renderer/components/ui/switch'
 import { CountryFilterMenu } from '@renderer/components/tracker/FilterMenus'
-import { SectionHeader } from '@renderer/components/tracker/SidebarParts'
+import { SectionHeader, ToggleRow } from '@renderer/components/tracker/SidebarParts'
 import { BackgroundAlertsNotice, BountyAlertsSection } from '@renderer/components/tracker/TrackerAlertsSection'
 import { useBountyTracker } from '@renderer/contexts/BountyTrackerContext'
 import { BOUNTY_RANGE_MAX } from '@renderer/hooks/useBountyFilters'
@@ -65,10 +64,7 @@ export function BountySidebarFilters(): React.JSX.Element {
             onClear={clearCountries}
           />
         )}
-        <label className="flex h-10 cursor-pointer items-center justify-between gap-3 rounded-xl border border-border-card bg-secondary-bg px-3">
-          <span className="text-xs font-medium text-primary-text">Hide Joined Servers</span>
-          <Switch checked={hideJoinedServers} onCheckedChange={setHideJoinedServers} />
-        </label>
+        <ToggleRow label="Hide joined servers" checked={hideJoinedServers} onChange={setHideJoinedServers} />
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">

@@ -20,7 +20,7 @@ function ChevronDownIcon({ className }: { className?: string }): React.JSX.Eleme
 
 export const DropdownTriggerButton = forwardRef<
   HTMLButtonElement,
-  React.ButtonHTMLAttributes<HTMLButtonElement> & { label: string; value: string }
+  React.ButtonHTMLAttributes<HTMLButtonElement> & { label?: string; value: string }
 >(({ label, value, ...props }, ref) => (
   <button
     ref={ref}
@@ -29,7 +29,7 @@ export const DropdownTriggerButton = forwardRef<
     {...props}
   >
     <span className="min-w-0 truncate">
-      <span className="text-secondary-text">{label}: </span>
+      {label && <span className="text-secondary-text">{label}: </span>}
       {value}
     </span>
     <ChevronDownIcon className="h-4 w-4 shrink-0 text-secondary-text" />
@@ -72,12 +72,14 @@ export function CountryFilterMenu({
   countries,
   selected,
   onToggle,
-  onClear
+  onClear,
+  showLabel = true
 }: {
   countries: [string, number][]
   selected: Set<string>
   onToggle: (code: string) => void
   onClear: () => void
+  showLabel?: boolean
 }): React.JSX.Element {
   const summary =
     selected.size === 0
@@ -89,7 +91,7 @@ export function CountryFilterMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <DropdownTriggerButton label="Country" value={summary} />
+        <DropdownTriggerButton label={showLabel ? 'Country' : undefined} value={summary} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-56">
         {selected.size > 0 && (

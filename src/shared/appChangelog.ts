@@ -57,6 +57,13 @@ export function notesSince(notes: string, currentVersion: string | undefined): s
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
   {
+    version: '0.14.1',
+    date: '2026-12-26',
+    fixed: [
+      'The robbery tracker no longer gets stuck switching between connecting and showing no robberies when it asks you to verify.'
+    ]
+  },
+  {
     version: '0.14.0',
     date: '2026-12-25',
     added: [

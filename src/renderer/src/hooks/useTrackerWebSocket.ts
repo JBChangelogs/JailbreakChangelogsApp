@@ -208,6 +208,11 @@ export function useTrackerWebSocket<TData = unknown>({
             return
           }
 
+          if (event.code === 4006) {
+            setError('The tracker needs you to verify you are human. Please try again later.')
+            return
+          }
+
           if (enabled && event.code !== 1000 && !isIdleRef.current && isVisibleRef.current) {
             if (reconnectAttemptsRef.current < MAX_RECONNECT_ATTEMPTS) {
               reconnectAttemptsRef.current++

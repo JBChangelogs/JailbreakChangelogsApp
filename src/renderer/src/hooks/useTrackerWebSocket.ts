@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { applyTrackerUpdate, type TrackerUpdate } from '@renderer/lib/trackerUpdate'
 
 const INVENTORY_WS_URL = 'wss://data.jailbreakchangelogs.com'
 const INVENTORY_API_URL = 'https://data.jailbreakchangelogs.com'
@@ -114,9 +115,10 @@ export function useTrackerWebSocket<TData = unknown>({
 
       try {
         const separator = endpoint.includes('?') ? '&' : '?'
-        const wsUrl = `${INVENTORY_WS_URL}${endpoint}${separator}app=1&token=${encodeURIComponent(token)}`
+        const wsUrl = `${INVENTORY_WS_URL}${endpoint}${separator}updates=delta&app=1&token=${encodeURIComponent(token)}`
         const ws = new WebSocket(wsUrl)
         wsRef.current = ws
+        const entries = new Map<string, TData>()
 
         ws.addEventListener('open', () => {
           setIsConnected(true)
@@ -149,8 +151,8 @@ export function useTrackerWebSocket<TData = unknown>({
               servers?: Record<string, TrackerRosterUser[]>
               users?: TrackerRosterUser[]
             }
-            if (msg.action === messageAction && Array.isArray(msg.data)) {
-              setData(msg.data as TData[])
+            if (msg.action === messageAction) {
+              setData(applyTrackerUpdate(entries, msg as unknown as TrackerUpdate<TData>))
             } else if (msg.action === 'join_history_sync' && msg.servers) {
               const next = new Map<string, JoinRosterEntry[]>()
               for (const [serverId, users] of Object.entries(msg.servers)) {

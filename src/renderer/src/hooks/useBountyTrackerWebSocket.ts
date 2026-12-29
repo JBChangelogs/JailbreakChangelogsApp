@@ -9,7 +9,7 @@ export function useBountyTrackerWebSocket(
   const { token } = useAuth()
   return useTrackerWebSocket<BountyData>({
     endpoint: '/tracker?type=bounties',
-    messageAction: 'recent_bounties',
+    messageAction: 'update_bounties',
     enabled,
     token,
     userId,

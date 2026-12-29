@@ -9,7 +9,7 @@ export function useRobberyTrackerWebSocket(
   const { token } = useAuth()
   return useTrackerWebSocket<RobberyData>({
     endpoint: '/tracker',
-    messageAction: 'recent_robberies',
+    messageAction: 'update_robberies',
     enabled,
     token,
     userId,

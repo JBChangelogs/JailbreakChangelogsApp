@@ -290,7 +290,7 @@ class FakeSocket extends EventTarget {
       sockets.add(this)
       this.fire(new Event('open'))
       if (url.startsWith(`${INV.replace('https', 'wss')}/tracker`)) {
-        this.push({ action: 'recent_robberies', data: robberies })
+        this.push({ action: 'update_robberies', full: true, set: Object.fromEntries(robberies.map((r, i) => [i, r])), removed: [] })
         this.push({ action: 'join_history_sync', servers: {} })
       }
     }, 50)

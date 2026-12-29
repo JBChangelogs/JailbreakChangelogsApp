@@ -114,7 +114,7 @@ export function useTrackerWebSocket<TData = unknown>({
 
       try {
         const separator = endpoint.includes('?') ? '&' : '?'
-        const wsUrl = `${INVENTORY_WS_URL}${endpoint}${separator}token=${encodeURIComponent(token)}`
+        const wsUrl = `${INVENTORY_WS_URL}${endpoint}${separator}app=1&token=${encodeURIComponent(token)}`
         const ws = new WebSocket(wsUrl)
         wsRef.current = ws
 

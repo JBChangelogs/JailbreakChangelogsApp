@@ -57,6 +57,16 @@ export function notesSince(notes: string, currentVersion: string | undefined): s
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
   {
+    version: '0.14.2',
+    date: '2026-12-28',
+    changed: [
+      'The robbery and bounty trackers use far less data: after the first load, only what changed is downloaded'
+    ],
+    fixed: [
+      'Old robberies and bounties no longer stay on screen after reconnecting when there are none left'
+    ]
+  },
+  {
     version: '0.14.1',
     date: '2026-12-26',
     fixed: [

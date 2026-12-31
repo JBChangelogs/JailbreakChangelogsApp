@@ -62,7 +62,7 @@ export const APP_CHANGELOG: AppChangelogEntry[] = [
     added: [
       'Inventory Checker: look up any player\'s inventory, with a breakdown, multiple copies, value graphs, comments and older scans',
       'Looking for Group: find players for robberies, private servers and more, then chat and find servers together',
-      'Split tabs: drag a tab to the edge of the window, or use the tab menu, to show two tabs side by side',
+      'Split tabs: drag a tab to the edge of the window, or use the tab menu, to show two tabs side by side. Pages adjust to fit the narrower width',
       'Trade History shows stats for your current trading session',
       'The trade calculator suggests items from your inventory and warns when you are overpaying',
       'Comments now look and work like the website, with image uploads, a reactions list and new sort options',
@@ -70,7 +70,8 @@ export const APP_CHANGELOG: AppChangelogEntry[] = [
     ],
     changed: [
       'Uses less CPU while tabs are hidden: timers, polling and animations pause until you come back',
-      'Bookmarks on the new tab page show the page name as well as the user or item'
+      'Bookmarks on the new tab page show the page name as well as the user or item',
+      'Item names on inventory, OG Finder and Dupe Finder cards use the same font as the website'
     ],
     fixed: [
       'The trade activity chart no longer lags when you hover over it'

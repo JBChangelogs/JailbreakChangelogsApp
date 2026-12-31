@@ -6,6 +6,7 @@ pub struct RobloxActivity {
     pub job_id: Option<String>,
     pub place_id: Option<String>,
     pub game: Option<String>,
+    pub joined_at: Option<String>,
 }
 
 const GAME_ICONS_URL: &str = "https://thumbnails.roblox.com/v1/places/gameicons?placeIds=606849621,9780994092&size=150x150&format=Png&returnPolicy=PlaceHolder";
@@ -60,6 +61,13 @@ fn find_joins(text: &str) -> Vec<(usize, String, String)> {
         }
     }
     found
+}
+
+#[cfg(any(windows, test))]
+fn line_timestamp(text: &str, at: usize) -> Option<String> {
+    let line_start = text[..at].rfind('\n').map_or(0, |i| i + 1);
+    let stamp = text[line_start..at].split(',').next()?;
+    (stamp.len() >= 19 && stamp.as_bytes()[0].is_ascii_digit() && stamp.contains('T')).then(|| stamp.to_owned())
 }
 
 #[cfg(windows)]
@@ -158,7 +166,7 @@ mod watcher {
     }
 
     impl<F: Fn(RobloxActivity)> Watcher<F> {
-        fn report(&mut self, job_id: &str, place_id: &str) {
+        fn report(&mut self, job_id: &str, place_id: &str, joined_at: Option<String>) {
             if !self.seen_job_ids.insert(job_id.to_owned()) {
                 return;
             }
@@ -167,6 +175,7 @@ mod watcher {
                 job_id: Some(job_id.to_owned()),
                 place_id: Some(place_id.to_owned()),
                 game: known_game(place_id).map(str::to_owned),
+                joined_at,
             });
         }
 
@@ -184,9 +193,9 @@ mod watcher {
                 find_joins(fresh).into_iter().map(|(at, job, place)| (at, Some((job, place)))).collect();
             events.extend(fresh.match_indices(LEAVE_PATTERN).map(|(at, _)| (at, None)));
             events.sort_by_key(|(at, _)| *at);
-            for (_, join) in events {
+            for (at, join) in events {
                 match join {
-                    Some((job, place)) => self.report(&job, &place),
+                    Some((job, place)) => self.report(&job, &place, line_timestamp(fresh, at)),
                     None => self.clear_activity(),
                 }
             }
@@ -238,7 +247,7 @@ mod watcher {
 
                     if running || initializing {
                         let files = recent_log_files(&log_dir, session_start);
-                        let mut already_in_game: Option<(String, String)> = None;
+                        let mut already_in_game: Option<(String, String, Option<String>)> = None;
                         for path in &files {
                             let len = fs::metadata(path).map(|m| m.len()).unwrap_or(0);
                             match baselines.get(path).copied() {
@@ -246,11 +255,11 @@ mod watcher {
                                     let Some((content, end)) = read_from(path, 0) else { continue };
                                     baselines.insert(path.clone(), end);
                                     if initializing {
-                                        if let Some((_, job, place)) = find_joins(&content).pop() {
+                                        if let Some((at, job, place)) = find_joins(&content).pop() {
                                             let leave = content.rfind(LEAVE_PATTERN).map_or(-1, |i| i as i64);
                                             let joined = content.rfind(&format!("'{job}'")).map_or(-1, |i| i as i64);
                                             if leave < joined {
-                                                already_in_game = Some((job, place));
+                                                already_in_game = Some((job, place, line_timestamp(&content, at)));
                                             }
                                         }
                                     }
@@ -268,7 +277,7 @@ mod watcher {
                         }
                         if initializing {
                             match already_in_game {
-                                Some((job, place)) => w.report(&job, &place),
+                                Some((job, place, joined_at)) => w.report(&job, &place, joined_at),
                                 None => println!("[roblox-watcher] no existing join among {} recent log file(s)", files.len()),
                             }
                             initializing = false;
@@ -283,7 +292,14 @@ mod watcher {
 
 #[cfg(test)]
 mod tests {
-    use super::find_joins;
+    use super::{find_joins, line_timestamp};
+
+    #[test]
+    fn reads_line_timestamp() {
+        let log = "2026-12-31T15:31:02.123Z,12.3,1a2b,6 [FLog::Output] ! Joining game 'x'\nno stamp Joining";
+        assert_eq!(line_timestamp(log, log.find("Joining").unwrap()).as_deref(), Some("2026-12-31T15:31:02.123Z"));
+        assert_eq!(line_timestamp(log, log.rfind("Joining").unwrap()), None);
+    }
 
     #[test]
     fn parses_join_lines() {

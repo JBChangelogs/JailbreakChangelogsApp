@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useTradeHistory, type DetailState } from '@renderer/contexts/TradeHistoryContext'
 import { RobloxAvatar } from '@renderer/components/dupefinder/RobloxAvatar'
 import { formatDay, TradeActivityChart } from '@renderer/components/tradehistory/TradeActivityChart'
+import { formatCompact, summarize, TradingSessionStats } from '@renderer/components/tradehistory/TradingSessionStats'
 import { EmptyState } from '@renderer/components/ui/empty-state'
 import { Button } from '@renderer/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
@@ -40,26 +41,6 @@ const formatTradeTime = (timestamp: number): string => {
 }
 
 const formatCash = (value: number): string => `$${Math.round(value).toLocaleString()}`
-
-const formatCompact = (value: number): string => {
-  const abs = Math.abs(value)
-  if (abs >= 1_000_000_000) return `$${(abs / 1_000_000_000).toFixed(1)}B`
-  if (abs >= 1_000_000) return `$${(abs / 1_000_000).toFixed(1)}M`
-  if (abs >= 1_000) return `$${(abs / 1_000).toFixed(1)}K`
-  return `$${Math.round(abs).toLocaleString()}`
-}
-
-function summarize(items: TradeItemDetail[], valueOf: (item: TradeItemDetail) => number | null): { total: number; missing: number } {
-  return items.reduce(
-    (sum, item) => {
-      const value = valueOf(item)
-      if (value === null) sum.missing += 1
-      else sum.total += value
-      return sum
-    },
-    { total: 0, missing: 0 }
-  )
-}
 
 function ValueDifference({ value, partial }: { value: number; partial: boolean }): React.JSX.Element {
   const tone =
@@ -324,6 +305,8 @@ export function TradeHistoryScreen(): React.JSX.Element {
         {lookup.status === 'not-found' && (
           <EmptyState status={{ icon: 'userMinus', tone: 'error', title: 'Account not found', description: lookup.message }} />
         )}
+
+        {robloxId && !selectedDay && <TradingSessionStats />}
 
         {robloxId && <TradeActivityChart />}
 

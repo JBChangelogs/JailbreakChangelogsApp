@@ -3,6 +3,7 @@ import { useAuth } from '@renderer/contexts/AuthContext'
 import { useRealtime } from '@renderer/contexts/RealtimeContext'
 import { ensureUserSettingsLoaded, findUserSetting } from '@renderer/lib/userSettings'
 import { setOwnRobloxActivity } from '@renderer/lib/ownRobloxActivity'
+import { updateTradingSession } from '@renderer/lib/tradingSession'
 
 const HEARTBEAT_INTERVAL_MS = 60_000
 
@@ -21,6 +22,7 @@ export function useRobloxPresence(): void {
   useEffect(() => {
     return window.api.onRobloxActivityChanged((event) => {
       setOwnRobloxActivity(event.placeId, event.jobId)
+      updateTradingSession(event.placeId, event.joinedAt ?? null)
 
       if (!event.placeId) {
         currentRef.current = null

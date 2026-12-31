@@ -52,6 +52,7 @@ interface TradeHistoryContextValue {
   lookup: LookupState;
   search: (input: string) => void;
   showOwnTrades: (() => void) | null;
+  isOwn: boolean;
   trades: UserTradeSummary[];
   listError: string | null;
   loadingMore: boolean;
@@ -443,6 +444,7 @@ export function TradeHistoryProvider({
     search,
     showOwnTrades:
       ownRobloxId && ownRobloxId !== robloxId ? () => load(ownRobloxId) : null,
+    isOwn: Boolean(ownRobloxId) && ownRobloxId === robloxId,
     trades,
     listError,
     loadingMore,

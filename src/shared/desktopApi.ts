@@ -28,6 +28,7 @@ export interface RobloxActivityEvent {
   jobId: string | null
   placeId: string | null
   game: string | null
+  joinedAt?: string | null
 }
 
 export interface DesktopApi {

@@ -6,6 +6,9 @@ import {
   ContextMenuItem,
   ContextMenuTrigger,
   ContextMenuSeparator,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
 } from "@renderer/components/ui/context-menu";
 import {
   Popover,
@@ -24,6 +27,7 @@ import {
   SINGLE_INSTANCE_TABS,
   useTabPreferences,
   useTabs,
+  type SplitSide,
   type TabType,
 } from "@renderer/contexts/TabsContext";
 import { useUpdateStatus } from "@renderer/hooks/useUpdateStatus";
@@ -38,6 +42,7 @@ const CLOSE_ANIMATION_MS = 150;
 const TAB_SHAPE_INSET = 1.5;
 
 const DRAG_THRESHOLD = 5;
+const SPLIT_DROP_MARGIN = 40;
 
 const AUTOSCROLL_EDGE = 32;
 
@@ -47,6 +52,15 @@ const REORDER_ANIMATION: KeyframeAnimationOptions = {
   duration: 200,
   easing: "cubic-bezier(0.2, 0, 0, 1)",
 };
+
+function SplitIcon({ className }: { className?: string }): React.JSX.Element {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M12 4v16" />
+    </svg>
+  );
+}
 
 function PlusIcon({ className }: { className?: string }): React.JSX.Element {
   return (
@@ -85,6 +99,10 @@ export function TabBar(): React.JSX.Element {
     restore,
     dismissRestore,
     addBookmark,
+    split,
+    splitWith,
+    unsplit,
+    setSplitDrop,
   } = useTabs();
   const [dragOrder, setDragOrder] = useState<string[] | null>(null);
   const orderedTabs = useMemo(() => {
@@ -125,8 +143,11 @@ export function TabBar(): React.JSX.Element {
   const placedOnce = useRef(false);
   const drag = useRef<{
     id: string;
+    partner: string | null;
     pointerId: number;
     startX: number;
+    startY: number;
+    drop: SplitSide | null;
     startLeft: number;
     scroller: HTMLElement | null;
     startScroll: number;
@@ -229,6 +250,7 @@ export function TabBar(): React.JSX.Element {
       indicator.style.transform = `translateX(${shapeLeft - layout.listLeft}px)`;
       indicator.style.width = `${shapeRight - shapeLeft}px`;
     }
+    if (current.drop) return;
     const center = left + layout.width / 2;
     const target = layout.centers.filter(
       (tab) => tab.id !== current.id && tab.center < center,
@@ -279,12 +301,38 @@ export function TabBar(): React.JSX.Element {
     return () => observer.disconnect();
   }, [activeTab.id, orderedTabs, draggingTabs]);
 
+  const updateSplitDrop = (e: PointerEvent): void => {
+    const current = drag.current;
+    if (!current?.partner) return;
+    const root = document.querySelector<HTMLElement>("[data-split-root]");
+    const rect = root?.getBoundingClientRect();
+    const inside =
+      rect &&
+      e.clientY > rect.top + SPLIT_DROP_MARGIN &&
+      e.clientY < rect.bottom &&
+      e.clientX > rect.left &&
+      e.clientX < rect.right;
+    const side: SplitSide | null = inside
+      ? e.clientX < rect.left + rect.width / 2
+        ? "left"
+        : "right"
+      : null;
+    if (side === current.drop) return;
+    current.drop = side;
+    setSplitDrop(side);
+  };
+
   const onDragMove = (e: PointerEvent): void => {
     const current = drag.current;
     if (!current || current.pointerId !== e.pointerId) return;
     current.x = e.clientX;
+    if (current.moving) updateSplitDrop(e);
     if (!current.moving) {
-      if (Math.abs(current.x - current.startX) < DRAG_THRESHOLD) return;
+      if (
+        Math.hypot(current.x - current.startX, e.clientY - current.startY) <
+        DRAG_THRESHOLD
+      )
+        return;
       current.moving = true;
       measureDrag();
       if (indicatorRef.current) indicatorRef.current.style.transition = "none";
@@ -322,7 +370,10 @@ export function TabBar(): React.JSX.Element {
     drag.current = null;
     if (!current?.moving) return;
     cancelAnimationFrame(current.frame);
-    if (dragOrder) move(current.id, dragOrder.indexOf(current.id));
+    if (current.drop) {
+      setSplitDrop(null);
+      if (current.partner) splitWith(current.id, current.partner, current.drop);
+    } else if (dragOrder) move(current.id, dragOrder.indexOf(current.id));
     setDragOrder(null);
     setDragSpace(null);
     const el = tabRefs.current.get(current.id);
@@ -340,13 +391,17 @@ export function TabBar(): React.JSX.Element {
   const startDrag = (
     e: React.PointerEvent<HTMLDivElement>,
     id: string,
+    partner: string | null,
   ): void => {
     const list = e.currentTarget.parentElement;
     const pointerId = e.pointerId;
     drag.current = {
       id,
+      partner,
       pointerId,
       startX: e.clientX,
+      startY: e.clientY,
+      drop: null,
       startLeft: e.currentTarget.offsetLeft,
       scroller: list?.parentElement ?? null,
       startScroll: list?.parentElement?.scrollLeft ?? 0,
@@ -566,8 +621,16 @@ export function TabBar(): React.JSX.Element {
                         onPointerDown={(e) => {
                           if (e.button === 1) e.preventDefault();
                           if (e.button !== 0) return;
+                          const splitPartner =
+                            split?.left === tab.id
+                              ? split.right
+                              : split?.right === tab.id
+                                ? split.left
+                                : null;
+                          const partner =
+                            activeTab.id !== tab.id ? activeTab.id : splitPartner;
                           select(tab.id);
-                          startDrag(e, tab.id);
+                          startDrag(e, tab.id, partner);
                         }}
                         onFocus={(e) => {
                           if (!e.currentTarget.matches(":focus-visible"))
@@ -647,6 +710,16 @@ export function TabBar(): React.JSX.Element {
                             >
                               {label}
                             </span>
+                            {(split?.left === tab.id || split?.right === tab.id) && (
+                              <SplitIcon
+                                className={cn(
+                                  "h-3.5 w-3.5 shrink-0 text-tertiary-text",
+                                  active
+                                    ? "@max-[72px]:hidden"
+                                    : "@max-[64px]:hidden",
+                                )}
+                              />
+                            )}
                             {closable && (
                               <button
                                 type="button"
@@ -682,6 +755,40 @@ export function TabBar(): React.JSX.Element {
                   >
                     Reopen closed tab
                   </ContextMenuItem>
+                  {split?.left === tab.id || split?.right === tab.id ? (
+                    <ContextMenuItem onSelect={unsplit}>
+                      Close split view
+                    </ContextMenuItem>
+                  ) : (
+                    <ContextMenuSub>
+                      <ContextMenuSubTrigger disabled={orderedTabs.length < 2}>
+                        Split with
+                      </ContextMenuSubTrigger>
+                      <ContextMenuSubContent className="max-h-80 w-48 overflow-y-auto">
+                        {orderedTabs
+                          .filter((other) => other.id !== tab.id)
+                          .map((other) => {
+                            const { Icon: OtherIcon, label: otherType } =
+                              TAB_INFO[other.type];
+                            return (
+                              <ContextMenuItem
+                                key={other.id}
+                                onSelect={() => {
+                                  if (settings.isOpen) settings.close();
+                                  splitWith(tab.id, other.id, "left");
+                                }}
+                                className="gap-2 [&_svg]:h-4 [&_svg]:w-4"
+                              >
+                                <OtherIcon />
+                                <span className="truncate">
+                                  {meta[other.id]?.title || otherType}
+                                </span>
+                              </ContextMenuItem>
+                            );
+                          })}
+                      </ContextMenuSubContent>
+                    </ContextMenuSub>
+                  )}
                   {tab.type !== "home" && (
                     <ContextMenuItem
                       onSelect={() => {

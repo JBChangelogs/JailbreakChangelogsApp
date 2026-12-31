@@ -17,7 +17,7 @@ import {
   type NavigationMode
 } from '@renderer/lib/localPreferences'
 
-export type TabType = 'messages' | 'trades' | 'tracker' | 'values' | 'calculator' | 'dupefinder' | 'tradehistory' | 'pity' | 'ogfinder' | 'servers' | 'home'
+export type TabType = 'messages' | 'trades' | 'tracker' | 'values' | 'calculator' | 'dupefinder' | 'tradehistory' | 'pity' | 'ogfinder' | 'servers' | 'inventory' | 'lfg' | 'home'
 
 export const TAB_TYPES: readonly TabType[] = [
   'home',
@@ -28,14 +28,16 @@ export const TAB_TYPES: readonly TabType[] = [
   'calculator',
   'dupefinder',
   'ogfinder',
+  'inventory',
   'tradehistory',
   'pity',
-  'servers'
+  'servers',
+  'lfg'
 ]
 
 export const SINGLE_INSTANCE_TABS: ReadonlySet<TabType> = new Set(['messages', 'trades', 'tracker'])
 
-const USER_TABS: ReadonlySet<TabType> = new Set(['home', 'dupefinder', 'ogfinder', 'tradehistory'])
+const USER_TABS: ReadonlySet<TabType> = new Set(['home', 'dupefinder', 'ogfinder', 'inventory', 'tradehistory'])
 
 export interface Tab {
   id: string
@@ -54,9 +56,18 @@ export interface TabMeta {
   badge?: number
 }
 
+export type SplitSide = 'left' | 'right'
+
+export interface TabSplit {
+  left: string
+  right: string
+  ratio: number
+}
+
 interface TabsState {
   tabs: Tab[]
   activeId: string
+  split?: TabSplit | null
 }
 
 interface TabsStateValue {
@@ -65,6 +76,9 @@ interface TabsStateValue {
   meta: Record<string, TabMeta>
   restorable: Tab[] | null
   bookmarks: TabBookmark[]
+  split: TabSplit | null
+  splitShown: boolean
+  splitDrop: SplitSide | null
 }
 
 interface TabActionsValue {
@@ -80,6 +94,10 @@ interface TabActionsValue {
   addBookmark: (tab: Tab, title: string) => void
   removeBookmark: (id: string) => void
   openBookmark: (bookmark: TabBookmark, replaceId: string) => void
+  splitWith: (id: string, otherId: string, side: SplitSide) => void
+  unsplit: () => void
+  setSplitRatio: (ratio: number) => void
+  setSplitDrop: (side: SplitSide | null) => void
 }
 
 interface NavigationModeValue {
@@ -164,6 +182,16 @@ function writePreference(key: string, value: string): void {
 
 const createTab = (type: TabType): Tab => ({ id: crypto.randomUUID(), type })
 
+export const MIN_SPLIT_RATIO = 0.25
+export const MAX_SPLIT_RATIO = 0.75
+
+function validSplit(split: TabSplit | null | undefined, tabs: Tab[]): TabSplit | null {
+  if (!split || split.left === split.right) return null
+  if (!tabs.some((tab) => tab.id === split.left) || !tabs.some((tab) => tab.id === split.right)) return null
+  const ratio = Number.isFinite(split.ratio) ? Math.min(MAX_SPLIT_RATIO, Math.max(MIN_SPLIT_RATIO, split.ratio)) : 0.5
+  return { left: split.left, right: split.right, ratio }
+}
+
 function isTab(value: unknown): value is Tab {
   const tab = value as Partial<Tab> | null
   return typeof tab?.id === 'string' && TAB_TYPES.includes(tab.type as TabType)
@@ -171,7 +199,7 @@ function isTab(value: unknown): value is Tab {
 
 function loadSaved(): TabsState | null {
   try {
-    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as { tabs?: unknown; activeId?: unknown } | null
+    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as { tabs?: unknown; activeId?: unknown; split?: TabSplit } | null
     const seen = new Set<TabType>()
     const tabs = (Array.isArray(parsed?.tabs) ? parsed.tabs : []).filter(isTab).filter((tab) => {
       if (SINGLE_INSTANCE_TABS.has(tab.type) && seen.has(tab.type)) return false
@@ -180,7 +208,7 @@ function loadSaved(): TabsState | null {
     })
     if (tabs.length) {
       const activeId = tabs.find((tab) => tab.id === parsed?.activeId)?.id ?? tabs[0].id
-      return { tabs, activeId }
+      return { tabs, activeId, split: validSplit(parsed?.split, tabs) }
     }
   } catch {
   }
@@ -218,7 +246,7 @@ function startup(): { state: TabsState; previous: TabsState | null } {
   if (restoreMode === 'auto') {
     if (restorable.length === 0) return { state: freshState(), previous: null }
     const activeId = restorable.some((tab) => tab.id === saved.activeId) ? saved.activeId : restorable[0].id
-    return { state: { tabs: restorable, activeId }, previous: null }
+    return { state: { tabs: restorable, activeId, split: validSplit(saved.split, restorable) }, previous: null }
   }
   const state = freshState()
   if (restoreMode === 'off') return { state, previous: null }
@@ -275,7 +303,10 @@ export function TabsProvider({ children }: { children: React.ReactNode }): React
   const [state, setState] = useState(initial.state)
   const [previous, setPrevious] = useState(initial.previous)
   const [meta, setMetaState] = useState<Record<string, TabMeta>>({})
+  const [splitDrop, setSplitDrop] = useState<SplitSide | null>(null)
   const activeTab = state.tabs.find((tab) => tab.id === state.activeId) ?? state.tabs[0]
+  const split = useMemo(() => validSplit(state.split, state.tabs), [state.split, state.tabs])
+  const splitShown = Boolean(split && (split.left === activeTab.id || split.right === activeTab.id))
 
   useEffect(() => {
     try {
@@ -302,7 +333,7 @@ export function TabsProvider({ children }: { children: React.ReactNode }): React
       const existing = (!options?.newTab || SINGLE_INSTANCE_TABS.has(type)) && s.tabs.find((tab) => tab.type === type)
       if (existing) return { ...s, activeId: existing.id }
       const tab = createTab(type)
-      return { tabs: [...s.tabs, tab], activeId: tab.id }
+      return { ...s, tabs: [...s.tabs, tab], activeId: tab.id }
     })
   }, [])
 
@@ -316,7 +347,9 @@ export function TabsProvider({ children }: { children: React.ReactNode }): React
         return { tabs: [home], activeId: home.id }
       }
       const tabs = s.tabs.filter((tab) => tab.id !== id)
-      return { tabs, activeId: s.activeId === id ? tabs[Math.min(index, tabs.length - 1)].id : s.activeId }
+      const partner = s.split && (s.split.left === id ? s.split.right : s.split.right === id ? s.split.left : null)
+      const fallback = partner ?? tabs[Math.min(index, tabs.length - 1)].id
+      return { tabs, activeId: s.activeId === id ? fallback : s.activeId, split: validSplit(s.split, tabs) }
     })
     setMetaState(({ [id]: _, ...rest }) => rest)
     clearTabState(id)
@@ -327,7 +360,7 @@ export function TabsProvider({ children }: { children: React.ReactNode }): React
     setState((s) => {
       const tabs = s.tabs.filter((tab) => !closing.has(tab.id))
       if (tabs.length === 0 || tabs.length === s.tabs.length) return s
-      return { tabs, activeId: closing.has(s.activeId) ? fallbackId : s.activeId }
+      return { tabs, activeId: closing.has(s.activeId) ? fallbackId : s.activeId, split: validSplit(s.split, tabs) }
     })
     setMetaState((prev) => Object.fromEntries(Object.entries(prev).filter(([id]) => !closing.has(id))))
     clearTabStates((id) => !closing.has(id))
@@ -338,7 +371,8 @@ export function TabsProvider({ children }: { children: React.ReactNode }): React
       const existing = SINGLE_INSTANCE_TABS.has(type) && s.tabs.find((tab) => tab.type === type)
       if (existing) {
         const tabs = s.tabs.filter((tab) => tab.id !== id)
-        return { tabs: tabs.length ? tabs : s.tabs, activeId: existing.id }
+        const next = tabs.length ? tabs : s.tabs
+        return { tabs: next, activeId: existing.id, split: validSplit(s.split, next) }
       }
       return { ...s, tabs: s.tabs.map((tab) => (tab.id === id ? { ...tab, type } : tab)) }
     })
@@ -358,7 +392,7 @@ export function TabsProvider({ children }: { children: React.ReactNode }): React
         : next.some((tab) => tab.id === s.activeId)
           ? s.activeId
           : next[0].id
-      return { tabs: next, activeId }
+      return { tabs: next, activeId, split: validSplit(s.split, next) }
     })
     setPrevious(null)
   }, [previous])
@@ -412,14 +446,29 @@ export function TabsProvider({ children }: { children: React.ReactNode }): React
     [replace]
   )
 
+  const splitWith = useCallback((id: string, otherId: string, side: SplitSide) => {
+    setState((s) => {
+      if (id === otherId || !s.tabs.some((tab) => tab.id === id) || !s.tabs.some((tab) => tab.id === otherId)) return s
+      const ratio = s.split?.ratio ?? 0.5
+      const next = side === 'right' ? { left: otherId, right: id, ratio } : { left: id, right: otherId, ratio }
+      return { ...s, activeId: id, split: next }
+    })
+  }, [])
+
+  const unsplit = useCallback(() => setState((s) => (s.split ? { ...s, split: null } : s)), [])
+
+  const setSplitRatio = useCallback((ratio: number) => {
+    setState((s) => (s.split ? { ...s, split: { ...s.split, ratio: Math.min(MAX_SPLIT_RATIO, Math.max(MIN_SPLIT_RATIO, ratio)) } } : s))
+  }, [])
+
   const restorable = previous?.tabs ?? null
   const stateValue = useMemo(
-    () => ({ tabs: state.tabs, activeTab, meta, restorable, bookmarks }),
-    [state.tabs, activeTab, meta, restorable, bookmarks]
+    () => ({ tabs: state.tabs, activeTab, meta, restorable, bookmarks, split, splitShown, splitDrop }),
+    [state.tabs, activeTab, meta, restorable, bookmarks, split, splitShown, splitDrop]
   )
   const actions = useMemo(
-    () => ({ activate, open, close, closeTabs, replace, restore, dismissRestore, move, setMeta, addBookmark, removeBookmark, openBookmark }),
-    [activate, open, close, closeTabs, replace, restore, dismissRestore, move, setMeta, addBookmark, removeBookmark, openBookmark]
+    () => ({ activate, open, close, closeTabs, replace, restore, dismissRestore, move, setMeta, addBookmark, removeBookmark, openBookmark, splitWith, unsplit, setSplitRatio, setSplitDrop }),
+    [activate, open, close, closeTabs, replace, restore, dismissRestore, move, setMeta, addBookmark, removeBookmark, openBookmark, splitWith, unsplit, setSplitRatio]
   )
   return (
     <TabActionsContext.Provider value={actions}>

@@ -80,10 +80,12 @@ ContextMenuSubTrigger.displayName = ContextMenuPrimitive.SubTrigger.displayName
 const ContextMenuSubContent = React.forwardRef<
   React.ElementRef<typeof ContextMenuPrimitive.SubContent>,
   React.ComponentPropsWithoutRef<typeof ContextMenuPrimitive.SubContent>
->(({ className, ...props }, ref) => (
+>(({ className, alignOffset = -5, sideOffset = 6, ...props }, ref) => (
   <ContextMenuPrimitive.Portal>
     <ContextMenuPrimitive.SubContent
       ref={ref}
+      alignOffset={alignOffset}
+      sideOffset={sideOffset}
       className={cn(
         FLOATING_PANEL_SURFACE,
         'z-[10001] min-w-32 overflow-hidden p-1',

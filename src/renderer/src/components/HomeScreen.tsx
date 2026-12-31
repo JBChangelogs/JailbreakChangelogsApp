@@ -15,7 +15,8 @@ import { useTradeCompletedToasts } from '@renderer/hooks/useTradeCompletedToasts
 import { AccountPanel } from '@renderer/components/AccountPanel'
 import { RobloxStatusBar } from '@renderer/components/RobloxStatusBar'
 import { NavBar } from '@renderer/components/NavBar'
-import { TabScope, useNavigationMode, useTabs, type Tab } from '@renderer/contexts/TabsContext'
+import { TabScope, useNavigationMode, useTabs, type Tab, type TabType } from '@renderer/contexts/TabsContext'
+import { SplitDivider, SplitDropOverlay } from '@renderer/components/SplitView'
 import { ConversationList } from '@renderer/components/messages/ConversationList'
 import { ConversationThread } from '@renderer/components/messages/ConversationThread'
 import { hasBountyAlerts, hasRobberyAlerts, useTrackerAlerts } from '@renderer/lib/trackerAlerts'
@@ -44,6 +45,10 @@ import {
   PrivateServersScreen,
   PrivateServersSidebar
 } from '@renderer/components/servers/PrivateServers'
+import { InventoryProvider, InventoryScreen, InventorySidebar } from '@renderer/components/inventory/InventoryScreen'
+import { LfgProvider, LfgScreen } from '@renderer/components/lfg/LookingForGroup'
+import { LfgSidebar } from '@renderer/components/lfg/LfgSidebar'
+import { PaneVisibleContext } from '@renderer/hooks/usePaneActive'
 import { TradeHistoryProvider } from '@renderer/contexts/TradeHistoryContext'
 import { TradeHistoryScreen } from '@renderer/components/tradehistory/TradeHistoryScreen'
 import { TradeHistorySidebar } from '@renderer/components/tradehistory/TradeHistorySidebar'
@@ -59,14 +64,29 @@ import {
 } from '@renderer/lib/localPreferences'
 import { track } from '@renderer/lib/analytics'
 
+const hasSidebar = (type: TabType): boolean => type !== 'home' && type !== 'calculator'
+
+interface PaneSlot {
+  visible: boolean
+  sidebar: boolean
+  focused: boolean
+  split: boolean
+  order: number
+  grow: number
+  onFocus: () => void
+}
+
 function isTrackerView(value: string | null): value is TrackerView {
   return value === 'robberies' || value === 'bounties'
 }
 
 export function HomeScreen(): React.JSX.Element {
-  const { tabs, activeTab, activate, open, setMeta } = useTabs()
+  const { tabs, activeTab, activate, open, setMeta, split, splitShown } = useTabs()
   const { mode } = useNavigationMode()
   const activeType = activeTab.type
+  const shownSplit = splitShown ? split : null
+  const visibleIds = shownSplit ? [shownSplit.left, shownSplit.right] : [activeTab.id]
+  const visibleTypes = new Set(tabs.filter((tab) => visibleIds.includes(tab.id)).map((tab) => tab.type))
   const [trackerView, setTrackerViewState] = useState<TrackerView>(() => {
     const stored = getLastTrackerView()
     return isTrackerView(stored) ? stored : 'robberies'
@@ -98,7 +118,7 @@ export function HomeScreen(): React.JSX.Element {
     upsertGroup,
     removeGroup,
     markGroupRead
-  } = useGroupChats(activeType === 'messages' ? selectedGroupId : null)
+  } = useGroupChats(visibleTypes.has('messages') ? selectedGroupId : null)
 
   // Drop a selected group once it's gone (deleted, left, or removed from it).
   useEffect(() => {
@@ -187,7 +207,7 @@ export function HomeScreen(): React.JSX.Element {
   const trackerAlerts = useTrackerAlerts()
   const robberyAlertsOn = hasRobberyAlerts(trackerAlerts)
   const bountyAlertsOn = hasBountyAlerts(trackerAlerts)
-  const onTracker = activeType === 'tracker'
+  const onTracker = visibleTypes.has('tracker')
   const openRobberyTracker = useCallback(() => {
     open('tracker')
     setTrackerView('robberies')
@@ -215,12 +235,37 @@ export function HomeScreen(): React.JSX.Element {
   // each tab's data, scroll position and filters instead of rebuilding it from scratch.
   const paneTabs = useMemo(() => [...tabs].sort((a, b) => (a.id < b.id ? -1 : 1)), [tabs])
   const [visitedTabs, setVisitedTabs] = useState<ReadonlySet<string>>(() => new Set([activeTab.id]))
-  if (!visitedTabs.has(activeTab.id)) setVisitedTabs(new Set(visitedTabs).add(activeTab.id))
+  if (visibleIds.some((id) => !visitedTabs.has(id))) setVisitedTabs(new Set([...visitedTabs, ...visibleIds]))
+  const partner = shownSplit ? tabs.find((tab) => tab.id === (shownSplit.left === activeTab.id ? shownSplit.right : shownSplit.left)) : undefined
+  const sidebarOwnerId = hasSidebar(activeType) ? activeTab.id : partner && hasSidebar(partner.type) ? partner.id : null
+  const visibleKey = visibleIds.join(',')
+  const splitRatio = shownSplit?.ratio ?? null
+  const slots = useMemo(() => {
+    const ids = visibleKey.split(',')
+    return new Map(
+      tabs.map((tab): [string, PaneSlot] => {
+        const index = ids.indexOf(tab.id)
+        return [
+          tab.id,
+          {
+            visible: index !== -1,
+            sidebar: tab.id === sidebarOwnerId,
+            focused: tab.id === activeTab.id,
+            split: splitRatio !== null,
+            order: index === 1 ? 2 : 0,
+            grow: splitRatio === null ? 1 : index === 0 ? splitRatio : 1 - splitRatio,
+            onFocus: () => activate(tab.id)
+          }
+        ]
+      })
+    )
+  }, [tabs, visibleKey, sidebarOwnerId, activeTab.id, splitRatio, activate])
+  const slotFor = (tab: Tab): PaneSlot => slots.get(tab.id) as PaneSlot
 
   const renderMessages = (tab: Tab): React.ReactNode =>
     visitedTabs.has(tab.id) && (
       <Pane
-        active={tab.id === activeTab.id}
+        slot={slotFor(tab)}
         sidebarSlot={sidebarSlot}
         sidebar={
           <MemoConversationList
@@ -239,7 +284,7 @@ export function HomeScreen(): React.JSX.Element {
         main={
           // Closed while another tab is showing, so it doesn't mark new messages read.
           <MemoConversationThread
-            target={tab.id === activeTab.id ? selectedTarget : null}
+            target={visibleIds.includes(tab.id) ? selectedTarget : null}
             group={selectedGroupId ? groups.find((g) => g.id === selectedGroupId) : undefined}
             currentUser={currentUser}
             suggestedUserIds={suggestedUserIds}
@@ -255,7 +300,7 @@ export function HomeScreen(): React.JSX.Element {
       <div className="flex h-full flex-1 min-w-0">
         <div
           className={`flex h-full w-64 shrink-0 flex-col border-r border-border-primary bg-secondary-bg ${
-            (activeType === 'home' || activeType === 'calculator') && mode !== 'simple' ? 'hidden' : ''
+            !sidebarOwnerId && mode !== 'simple' ? 'hidden' : ''
           }`}
         >
           {mode === 'simple' && <NavBar activeTab={activeType} onSelect={(type) => open(type)} unreadCount={unread} />}
@@ -271,7 +316,9 @@ export function HomeScreen(): React.JSX.Element {
         {/* Always mounted, so turning tracker alerts on or off doesn't rebuild every tab under them. */}
         <RobberyTrackerProvider enabled={onTracker || robberyAlertsOn} onAlertClick={openRobberyTracker}>
           <BountyTrackerProvider enabled={onTracker || bountyAlertsOn} onAlertClick={openBountyTracker}>
-            <div className="relative flex h-full min-w-0 flex-1">
+            <div data-split-root className="relative flex h-full min-w-0 flex-1">
+              {shownSplit && <SplitDivider />}
+              <SplitDropOverlay />
               {paneTabs.map((tab) => (
                 <TabScope key={tab.id} id={tab.id}>
                   {tab.type === 'messages' ? (
@@ -279,13 +326,14 @@ export function HomeScreen(): React.JSX.Element {
                   ) : (
                     <TabContent
                       tab={tab}
-                      active={tab.id === activeTab.id}
+                      slot={slotFor(tab)}
                       shown={visitedTabs.has(tab.id)}
                       sidebarSlot={sidebarSlot}
                       autoScan={tab.id === autoScanTabId}
                       trackerView={trackerView}
                       onChangeTrackerView={setTrackerView}
                       onMessageUser={messageUser}
+                      onOpenGroup={openGroup}
                     />
                   )}
                 </TabScope>
@@ -314,30 +362,42 @@ const MemoConversationThread = memo(ConversationThread)
 const HIDDEN_PANE = 'pointer-events-none invisible absolute inset-0 [content-visibility:hidden]'
 
 function Pane({
-  active,
+  slot,
   sidebarSlot,
   sidebar,
   main
 }: {
-  active: boolean
+  slot: PaneSlot
   sidebarSlot: HTMLDivElement | null
   sidebar: React.ReactNode
   main: React.ReactNode
 }): React.JSX.Element {
+  const { visible, split } = slot
   return (
     <>
       {sidebarSlot &&
         createPortal(
-          <div aria-hidden={!active} className={`flex min-h-0 flex-1 flex-col ${active ? '' : HIDDEN_PANE}`}>
-            {sidebar}
+          <div aria-hidden={!slot.sidebar} className={`flex min-h-0 flex-1 flex-col ${slot.sidebar ? '' : HIDDEN_PANE}`}>
+            <PaneVisibleContext.Provider value={slot.sidebar}>{sidebar}</PaneVisibleContext.Provider>
           </div>,
           sidebarSlot
         )}
       <div
-        aria-hidden={!active}
-        className={`flex h-full min-h-0 min-w-0 flex-1 ${active ? '' : HIDDEN_PANE}`}
+        aria-hidden={!visible}
+        onPointerDownCapture={visible && split && !slot.focused ? slot.onFocus : undefined}
+        onFocusCapture={visible && split && !slot.focused ? slot.onFocus : undefined}
+        style={visible && split ? { order: slot.order, flex: `${slot.grow} 1 0%` } : undefined}
+        className={`flex h-full min-h-0 min-w-0 flex-1 ${visible ? 'relative' : HIDDEN_PANE}`}
       >
-        <DeferredMount>{main}</DeferredMount>
+        <PaneVisibleContext.Provider value={visible}>
+          <DeferredMount>{main}</DeferredMount>
+        </PaneVisibleContext.Provider>
+        {visible && split && (
+          <span
+            aria-hidden
+            className={`pointer-events-none absolute inset-x-0 top-0 z-20 h-0.5 transition-colors ${slot.focused ? 'bg-button-info' : 'bg-transparent'}`}
+          />
+        )}
       </div>
     </>
   )
@@ -345,25 +405,27 @@ function Pane({
 
 const TabContent = memo(function TabContent({
   tab,
-  active,
+  slot,
   shown,
   sidebarSlot,
   autoScan,
   trackerView,
   onChangeTrackerView,
-  onMessageUser
+  onMessageUser,
+  onOpenGroup
 }: {
   tab: Tab
-  active: boolean
+  slot: PaneSlot
   shown: boolean
   sidebarSlot: HTMLDivElement | null
   autoScan: boolean
   trackerView: TrackerView
   onChangeTrackerView: (view: TrackerView) => void
   onMessageUser: (userId: string) => void
+  onOpenGroup: (groupId: string) => void
 }): React.JSX.Element | null {
   const pane = (sidebar: React.ReactNode, main: React.ReactNode): React.JSX.Element => (
-    <Pane active={active} sidebarSlot={sidebarSlot} sidebar={sidebar} main={main} />
+    <Pane slot={slot} sidebarSlot={sidebarSlot} sidebar={sidebar} main={main} />
   )
   if (tab.type === 'calculator') {
     return (
@@ -389,6 +451,10 @@ const TabContent = memo(function TabContent({
       return <DupeFinderProvider>{pane(<DupeFinderSidebar />, <DupeFinderScreen />)}</DupeFinderProvider>
     case 'ogfinder':
       return <DupeFinderProvider mode="og">{pane(<DupeFinderSidebar />, <DupeFinderScreen />)}</DupeFinderProvider>
+    case 'inventory':
+      return <InventoryProvider>{pane(<InventorySidebar />, <InventoryScreen />)}</InventoryProvider>
+    case 'lfg':
+      return <LfgProvider onOpenGroup={onOpenGroup} onMessageUser={onMessageUser}>{pane(<LfgSidebar />, <LfgScreen />)}</LfgProvider>
     case 'home':
       return pane(null, <NewTabPage />)
     case 'servers':

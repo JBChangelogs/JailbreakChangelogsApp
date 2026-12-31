@@ -121,6 +121,24 @@ function TradeHistoryIcon(): React.JSX.Element {
     )
 }
 
+function InventoryIcon(): React.JSX.Element {
+    return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="h-4.5 w-4.5">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M4 8h16v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V8Z" />
+            <path strokeLinecap="round" strokeLinejoin="round" d="M8 8V6a4 4 0 0 1 8 0v2M9 13h6" />
+        </svg>
+    )
+}
+
+function GroupIcon(): React.JSX.Element {
+    return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="h-4.5 w-4.5">
+            <circle cx="9" cy="8" r="3" />
+            <path strokeLinecap="round" d="M3 19a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M21 19a6 6 0 0 0-4-5.6" />
+        </svg>
+    )
+}
+
 function MoreIcon(): React.JSX.Element {
     return (
         <svg viewBox="0 0 24 24" fill="currentColor" className="h-4.5 w-4.5">
@@ -142,7 +160,9 @@ export const TAB_INFO: Record<TabType, { label: string; title: string; Icon: () 
     ogfinder: { label: 'OG Finder', title: 'OG Finder', Icon: OgFinderIcon },
     tradehistory: { label: 'Trade History', title: 'Trade History', Icon: TradeHistoryIcon },
     pity: { label: 'Pity Calculator', title: 'Hyperchrome Pity', Icon: PityIcon },
-    servers: { label: 'Private Servers', title: 'Private Servers', Icon: ServersIcon }
+    servers: { label: 'Private Servers', title: 'Private Servers', Icon: ServersIcon },
+    inventory: { label: 'Inventory', title: 'Inventory Checker', Icon: InventoryIcon },
+    lfg: { label: 'Looking for Group', title: 'Looking for Group', Icon: GroupIcon }
 }
 
 interface NavItemProps {
@@ -179,7 +199,7 @@ function NavItem({ active, label, badge, onClick, children }: NavItemProps): Rea
     )
 }
 
-const OVERFLOW_TABS: readonly TabType[] = ['dupefinder', 'ogfinder', 'tradehistory', 'servers', 'pity']
+const OVERFLOW_TABS: readonly TabType[] = ['inventory', 'dupefinder', 'ogfinder', 'tradehistory', 'lfg', 'servers', 'pity']
 
 export function NavBar({
     activeTab,

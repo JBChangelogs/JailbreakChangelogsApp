@@ -39,10 +39,13 @@ import { BountySidebarFilters } from './components/bounty/BountySidebarFilters'
 import type { TrackerView } from './components/tracker/TrackerViewSwitcher'
 import { applyPityScan, PityCalculatorProvider, PityCalculatorScreen, PityCalculatorSidebar } from './components/hyperchrome/PityCalculator'
 import { PrivateServersProvider, PrivateServersScreen, PrivateServersSidebar } from './components/servers/PrivateServers'
+import { InventoryProvider, InventoryScreen, InventorySidebar } from '@renderer/components/inventory/InventoryScreen'
+import { LfgProvider, LfgScreen } from './components/lfg/LookingForGroup'
+import { LfgSidebar } from './components/lfg/LfgSidebar'
 import { useItems } from './hooks/useItems'
 import { formatFullValue, getDemandColor, getItemImagePath, getTrendColor, handleImageError, parseCashValue } from './lib/itemValueUtils'
 import { prettyShortcut } from './lib/utils'
-import { parseChatKey } from './lib/messagesApi'
+import { chatKey, parseChatKey } from './lib/messagesApi'
 import { useConversations } from './hooks/useConversations'
 import { useGroupChats } from './hooks/useGroupChats'
 import { useCurrentUser } from './hooks/useCurrentUser'
@@ -81,10 +84,12 @@ const FEATURES: Feature[] = [
   'messages',
   'dupefinder',
   'ogfinder',
+  'inventory',
   'tradehistory',
   'tracker',
   'pity',
-  'servers'
+  'servers',
+  'lfg'
 ]
 
 const WINDOW_TYPES: WindowType[] = [...FEATURES, 'settings']
@@ -522,6 +527,14 @@ function FeatureContent({ type, chat, onMessageUser }: { type: Feature; chat: Ch
       return <DupeFinderProvider><Split sidebar={<DupeFinderSidebar />} main={<DupeFinderScreen />} /></DupeFinderProvider>
     case 'ogfinder':
       return <DupeFinderProvider mode="og"><Split sidebar={<DupeFinderSidebar />} main={<DupeFinderScreen />} /></DupeFinderProvider>
+    case 'inventory':
+      return <InventoryProvider><Split sidebar={<InventorySidebar />} main={<InventoryScreen />} /></InventoryProvider>
+    case 'lfg':
+      return (
+        <LfgProvider onOpenGroup={(id) => onMessageUser(chatKey({ kind: 'group', id }))} onMessageUser={onMessageUser}>
+          <Split sidebar={<LfgSidebar />} main={<LfgScreen />} />
+        </LfgProvider>
+      )
     case 'tradehistory':
       return <TradeHistoryProvider><Split sidebar={<TradeHistorySidebar />} main={<TradeHistoryScreen />} /></TradeHistoryProvider>
     case 'tracker':

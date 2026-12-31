@@ -26,7 +26,7 @@ const formatDateTime = (timestamp: number): string =>
     minute: '2-digit'
   })
 
-function UnlockBadges({ season, level }: { season: number | null; level: string | null }): React.JSX.Element | null {
+export function UnlockBadges({ season, level }: { season: number | null; level: string | null }): React.JSX.Element | null {
   if (season == null && !level) return null
   const isPercent = !!level && level.includes('%')
   const levelLabel = level ? (isPercent ? `Top ${level}` : `Level ${level}`) : ''
@@ -241,7 +241,7 @@ export function DupeItemCard({
       )}
 
       <div className="mb-4 pr-10">
-        <h2 className="mb-1 text-2xl leading-tight font-black tracking-wide break-words uppercase italic">{item.title}</h2>
+        <h2 className="mb-1 text-2xl leading-tight tracking-wide break-words text-primary-text">{item.title}</h2>
         <span
           className="inline-flex h-6 items-center gap-1.5 rounded-md border px-2.5 text-xs leading-none font-medium text-primary-text"
           style={{ borderColor: color, backgroundColor: `${color}22` }}

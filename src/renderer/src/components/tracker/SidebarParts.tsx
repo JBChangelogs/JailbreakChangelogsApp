@@ -107,3 +107,22 @@ export function SectionHeader({
     </div>
   )
 }
+
+export const NAV_ROW = 'group flex h-9 w-full cursor-pointer items-center gap-3 rounded-lg px-2.5 text-left text-sm font-medium transition-colors disabled:cursor-default disabled:opacity-50'
+export const NAV_ON = 'bg-button-info/12 text-primary-text'
+export const NAV_OFF = 'text-secondary-text hover:bg-quaternary-bg hover:text-primary-text'
+
+export function NavCount({ value, title, accent = false }: { value: string; title?: string; accent?: boolean }): React.JSX.Element {
+  return (
+    <span
+      title={title}
+      className={
+        accent
+          ? 'min-w-5 shrink-0 rounded-full bg-button-info px-1.5 py-px text-center text-[11px] font-semibold text-white tabular-nums'
+          : 'min-w-5 shrink-0 rounded-md bg-tertiary-bg px-1.5 py-px text-center text-[11px] font-medium text-tertiary-text tabular-nums transition-colors group-hover:text-secondary-text group-data-[on=true]:bg-button-info/15 group-data-[on=true]:text-link'
+      }
+    >
+      {value}
+    </span>
+  )
+}

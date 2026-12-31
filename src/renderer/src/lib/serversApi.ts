@@ -3,7 +3,7 @@ import type { VipServer, VipServerPage, VipServerPayload, VipServerWithOwner } f
 
 const API_BASE = 'https://api.jailbreakchangelogs.com'
 
-async function request<T>(token: string | null, path: string, init?: { method?: string; body?: unknown }): Promise<T> {
+export async function request<T>(token: string | null, path: string, init?: { method?: string; body?: unknown }): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
     method: init?.method ?? 'GET',
     headers: {
@@ -14,9 +14,14 @@ async function request<T>(token: string | null, path: string, init?: { method?: 
   })
   if (!res.ok) {
     const data = (await res.json().catch(() => null)) as { message?: string; error?: string } | null
-    const error = new Error(data?.message ?? `Request failed (${res.status})`) as Error & { status: number; code?: string }
+    const error = new Error(data?.message ?? `Request failed (${res.status})`) as Error & {
+      status: number
+      code?: string
+      data?: unknown
+    }
     error.status = res.status
     error.code = data?.error
+    error.data = data
     throw error
   }
   if (res.status === 204) return undefined as T

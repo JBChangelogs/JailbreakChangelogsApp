@@ -57,6 +57,26 @@ export function notesSince(notes: string, currentVersion: string | undefined): s
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
   {
+    version: '0.15.0',
+    date: '2026-12-31',
+    added: [
+      'Inventory Checker: look up any player\'s inventory, with a breakdown, multiple copies, value graphs, comments and older scans',
+      'Looking for Group: find players for robberies, private servers and more, then chat and find servers together',
+      'Split tabs: drag a tab to the edge of the window, or use the tab menu, to show two tabs side by side',
+      'Trade History shows stats for your current trading session',
+      'The trade calculator suggests items from your inventory and warns when you are overpaying',
+      'Comments now look and work like the website, with image uploads, a reactions list and new sort options',
+      'The new tab page cycles through background images, or shows your custom theme\'s background'
+    ],
+    changed: [
+      'Uses less CPU while tabs are hidden: timers, polling and animations pause until you come back',
+      'Bookmarks on the new tab page show the page name as well as the user or item'
+    ],
+    fixed: [
+      'The trade activity chart no longer lags when you hover over it'
+    ]
+  },
+  {
     version: '0.14.2',
     date: '2026-12-28',
     changed: [

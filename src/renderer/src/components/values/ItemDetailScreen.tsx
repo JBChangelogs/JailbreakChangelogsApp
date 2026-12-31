@@ -8,7 +8,7 @@ import { ItemHoardersTab } from '@renderer/components/values/itemdetail/ItemHoar
 import { ItemDupesTab } from '@renderer/components/values/itemdetail/ItemDupesTab'
 import { ItemSuggestionsList } from '@renderer/components/values/itemdetail/ItemSuggestionsList'
 import { ItemSimilarSheet } from '@renderer/components/values/itemdetail/ItemSimilarSheet'
-import { ItemComments } from '@renderer/components/values/itemdetail/ItemComments'
+import { Comments } from '@renderer/components/values/itemdetail/ItemComments'
 import { itemDetailApi } from '@renderer/lib/itemDetailApi'
 import { CategoryIconBadge, getCategoryColor, getCategoryIcon } from '@renderer/lib/categoryIcons'
 import { getItemImagePath, handleImageError } from '@renderer/lib/itemValueUtils'
@@ -290,7 +290,7 @@ export function ItemDetailScreen({ item }: { item: Item }): React.JSX.Element {
             {itemSection === 'dupes' && <ItemDupesTab key={`dupes-${item.id}`} itemId={item.id} />}
             {itemSection === 'hoarders' && <ItemHoardersTab key={`hoarders-${item.id}`} itemName={item.name} itemType={item.type} />}
             </div>
-            <ItemComments key={`comments-${item.id}`} item={item} />
+            <Comments key={`comments-${item.id}`} itemId={item.id} itemType={item.type} title={item.name} subtitle={item.type} className="pt-5" />
           </div>
         </div>
 

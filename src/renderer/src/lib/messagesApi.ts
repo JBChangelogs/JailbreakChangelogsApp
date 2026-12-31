@@ -110,11 +110,11 @@ export const MAX_MESSAGE_IMAGES = 4
 export const MESSAGE_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif']
 export const MESSAGE_IMAGE_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000
 
-export async function uploadMessageImage(token: string, file: File): Promise<string> {
+export async function uploadMessageImage(token: string, file: File, path = '/v2/conversations/images'): Promise<string> {
   const body = new FormData()
   body.append('image', file)
   for (let attempt = 0; ; attempt++) {
-    const res = await fetch(`${API_BASE}/v2/conversations/images`, {
+    const res = await fetch(`${API_BASE}${path}`, {
       method: 'POST',
       headers: { Authorization: token },
       body
@@ -127,7 +127,9 @@ export async function uploadMessageImage(token: string, file: File): Promise<str
       continue
     }
     const message =
-      code === 'image_rejected'
+      code === 'supporter_required'
+        ? 'Only supporters can attach images'
+        : code === 'image_rejected'
         ? "This image isn't allowed"
         : code === 'upload_failed'
           ? (data?.message ?? 'Images must be PNG, JPG, WEBP or GIF and under 10 MB')

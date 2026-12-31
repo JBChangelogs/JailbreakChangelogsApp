@@ -16,7 +16,10 @@ export interface ImageAttachment {
   error: string | null
 }
 
-export function useImageAttachments(token: string | null): {
+export function useImageAttachments(
+  token: string | null,
+  { limit = MAX_MESSAGE_IMAGES, upload = uploadMessageImage, limitNotice }: { limit?: number; upload?: (token: string, file: File) => Promise<string>; limitNotice?: string } = {}
+): {
   attachments: ImageAttachment[]
   notice: string | null
   uploading: boolean
@@ -41,10 +44,10 @@ export function useImageAttachments(token: string | null): {
     (files: Iterable<File>) => {
       if (!token) return
       const images = [...files].filter((f) => MESSAGE_IMAGE_TYPES.includes(f.type))
-      const room = MAX_MESSAGE_IMAGES - countRef.current
+      const room = limit - countRef.current
       setNotice(
         images.length > room
-          ? `You can send up to ${MAX_MESSAGE_IMAGES} images at once`
+          ? (limitNotice ?? `You can send up to ${limit} images at once`)
           : images.length < [...files].length
             ? 'Only PNG, JPG, WEBP and GIF images can be sent'
             : null
@@ -54,13 +57,13 @@ export function useImageAttachments(token: string | null): {
       for (const file of accepted) {
         const id = crypto.randomUUID()
         setAttachments((list) => [...list, { id, file, preview: URL.createObjectURL(file), url: null, error: null }])
-        uploadMessageImage(token, file).then(
+        upload(token, file).then(
           (url) => patch(id, { url }),
           (err: unknown) => patch(id, { error: err instanceof Error ? err.message : 'Upload failed' })
         )
       }
     },
-    [token]
+    [token, limit, upload, limitNotice]
   )
 
   const remove = useCallback((id: string) => {
@@ -385,11 +388,11 @@ export function MessageImageGrid({
   onImageContextMenu
 }: {
   urls: string[]
-  createdAt: number
+  createdAt?: number
   onImageContextMenu?: (url: string) => void
 }): React.JSX.Element {
   const [open, setOpen] = useState<string | null>(null)
-  const expired = Date.now() - normalizeToMs(createdAt) > MESSAGE_IMAGE_LIFETIME_MS - 60 * 60 * 1000
+  const expired = createdAt != null && Date.now() - normalizeToMs(createdAt) > MESSAGE_IMAGE_LIFETIME_MS - 60 * 60 * 1000
   return (
     <>
       <div className={`mt-1 grid max-w-md gap-1 ${urls.length === 1 ? 'grid-cols-1 justify-items-start' : 'grid-cols-2'}`}>

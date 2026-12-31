@@ -1,4 +1,5 @@
-import type { CommentsPage, CommentSort } from '@shared/comment'
+import { uploadMessageImage } from '@renderer/lib/messagesApi'
+import type { CommentsPage, CommentSort, CommentSortGroup } from '@shared/comment'
 
 const API_BASE = 'https://api.jailbreakchangelogs.com'
 
@@ -20,12 +21,16 @@ export const commentsApi = {
   list: (itemId: number, itemType: string, page: number, sort: CommentSort) =>
     request<CommentsPage>(`/v2/comments?item_type=${encodeURIComponent(itemType)}&item_id=${itemId}&page=${page}&sort=${sort}`),
 
-  post: (token: string, itemId: number, itemType: string, content: string, parentId: number | null = null) =>
+  sorts: () => request<CommentSortGroup[]>('/v2/comments/sorts'),
+
+  post: (token: string, itemId: number, itemType: string, content: string, parentId: number | null = null, images: string[] = []) =>
     request<{ id: number }>('/v2/comments', {
       method: 'POST',
       token,
-      body: { content, item_id: itemId, item_type: itemType, parent_id: parentId }
+      body: { content, item_id: itemId, item_type: itemType, parent_id: parentId, ...(images.length ? { images } : {}) }
     }),
+
+  uploadImage: (token: string, file: File) => uploadMessageImage(token, file, '/v2/comments/images'),
 
   edit: (token: string, commentId: number, content: string) =>
     request<void>(`/v2/comments/${commentId}`, { method: 'PATCH', token, body: { content } }),

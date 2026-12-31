@@ -51,6 +51,8 @@ interface UserBadgesProps {
   flags?: UserFlag[]
   primaryGuild?: UserPrimaryGuild | null
   size?: 'sm' | 'md'
+  limit?: number
+  bare?: boolean
 }
 
 export function UserBadges({
@@ -58,7 +60,9 @@ export function UserBadges({
   premiumType,
   flags = [],
   primaryGuild,
-  size = 'md'
+  size = 'md',
+  limit,
+  bare = false
 }: UserBadgesProps): React.JSX.Element | null {
   const [failedCount, setFailedCount] = useState(0)
   const badgeSize = BADGE_PX[size]
@@ -139,6 +143,7 @@ export function UserBadges({
 
   const visibleCount = badges.length - failedCount
   if (visibleCount <= 0 && !guildBadge) return null
+  if (bare) return <>{limit ? badges.slice(0, limit) : badges}</>
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">

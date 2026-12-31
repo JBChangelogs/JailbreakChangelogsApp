@@ -261,7 +261,7 @@ export function TradeAdDetailScreen({
               {ad.note && <p className="mt-3 text-sm text-primary-text"><LinkifiedText text={ad.note} /></p>}
             </div>
 
-            <div className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="mb-6 grid grid-cols-1 gap-4 @3xl/pane:grid-cols-2">
               <TradeSidePreview items={ad.offering} title="Offering" />
               <TradeSidePreview items={ad.requesting} title="Requesting" />
             </div>

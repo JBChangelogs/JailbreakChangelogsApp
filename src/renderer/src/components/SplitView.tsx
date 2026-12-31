@@ -29,7 +29,7 @@ export function SplitDivider(): React.JSX.Element {
   }
 
   return (
-    <div style={{ order: 1 }} className="group relative z-30 w-px shrink-0 bg-border-primary">
+    <div style={{ order: 1 }} className="group relative z-30 w-px shrink-0 bg-border-primary @max-[40rem]/split:hidden">
       <div
         role="separator"
         aria-orientation="vertical"

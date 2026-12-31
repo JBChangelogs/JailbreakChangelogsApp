@@ -54,8 +54,8 @@ export function BountyTrackerScreen({
       <div className="flex h-[57px] shrink-0 items-center gap-4 border-b border-border-primary px-5">
         <TrackerViewSwitcher value={trackerView} onChange={onChangeView} />
         <UptimeStatusBanner />
-        <div className="flex shrink-0 items-center gap-3">
-          <span className="text-xs text-tertiary-text">{totalBounties} shown</span>
+        <div className="ml-auto flex shrink-0 items-center gap-3">
+          <span className="hidden text-xs text-tertiary-text @xl/pane:inline">{totalBounties} shown</span>
           <JoinHistoryPopover
             counts={joinHistory}
             markerLabel={() => 'Bounty servers'}

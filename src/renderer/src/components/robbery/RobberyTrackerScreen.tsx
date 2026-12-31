@@ -62,9 +62,9 @@ export function RobberyTrackerScreen({
       <div className="flex h-[57px] shrink-0 items-center gap-4 border-b border-border-primary px-5">
         <TrackerViewSwitcher value={trackerView} onChange={onChangeView} />
         <UptimeStatusBanner />
-        <div className="flex shrink-0 items-center gap-3">
+        <div className="ml-auto flex shrink-0 items-center gap-3">
           <Tabs value={view} onChange={setView} options={VIEW_OPTIONS} fill={false} />
-          <span className="text-xs text-tertiary-text">{filteredRobberies.length} shown</span>
+          <span className="hidden text-xs text-tertiary-text @xl/pane:inline">{filteredRobberies.length} shown</span>
           <JoinHistoryPopover
             counts={joinHistory}
             markerLabel={(markerName) => ROBBERY_TYPES.find((type) => type.markerName === markerName)?.name ?? markerName}

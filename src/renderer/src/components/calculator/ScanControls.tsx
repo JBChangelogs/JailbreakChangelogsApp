@@ -112,8 +112,8 @@ export function ScanControls(): React.JSX.Element {
       <Tooltip>
         <TooltipTrigger asChild>
           <label className={`flex items-center gap-2 text-xs text-secondary-text ${disabled ? 'opacity-50' : 'cursor-pointer'}`}>
-            <Switch checked={auto?.enabled ?? false} disabled={disabled || !auto} onCheckedChange={(v) => void toggleAuto(v)} />
-            Auto scan
+            <Switch checked={auto?.enabled ?? false} disabled={disabled || !auto} onCheckedChange={(v) => void toggleAuto(v)} aria-label="Auto scan" />
+            <span className="hidden @2xl:inline">Auto scan</span>
           </label>
         </TooltipTrigger>
         <TooltipContent className="max-w-60">

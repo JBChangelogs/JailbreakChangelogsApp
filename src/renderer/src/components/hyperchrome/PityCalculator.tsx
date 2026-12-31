@@ -308,7 +308,7 @@ function Controls(): React.JSX.Element {
   }
 
   return (
-    <div className="grid gap-5 rounded-2xl border border-border-card bg-tertiary-bg p-4 lg:grid-cols-[auto_1fr_auto]">
+    <div className="grid gap-5 rounded-2xl border border-border-card bg-tertiary-bg p-4 @3xl/pane:grid-cols-[auto_1fr_auto]">
       <div>
         <span className={fieldLabel}>Current level</span>
         <Segmented
@@ -439,7 +439,7 @@ function Results(): React.JSX.Element | null {
         </div>
       </Card>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 @lg/pane:grid-cols-2">
         <Card>
           <p className="mb-1.5 text-sm font-bold text-status-warning">Tip</p>
           <p className="text-sm text-primary-text">
@@ -469,7 +469,7 @@ function Results(): React.JSX.Element | null {
       <Card>
         <p className="text-sm font-bold text-primary-text">If you trade for another level</p>
         <p className="mb-3 text-xs text-secondary-text">Trading doesn&apos;t reset pity. Your big server pity at each other level:</p>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 @3xl/pane:grid-cols-4">
           {LEVELS.filter((other) => other !== level).map((other) => {
             const pct = bigPityAtLevel(level, pity, small, other)
             const capped = Math.min(pct, 100)

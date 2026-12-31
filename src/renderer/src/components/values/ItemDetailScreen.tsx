@@ -163,7 +163,7 @@ function Overview({ item }: { item: Item }): React.JSX.Element {
               by Badimo{metadata?.LastUpdated ? ` · updated ${formatCustomDate(metadata.LastUpdated)}` : ''}
             </span>
           </div>
-          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <div className="mt-3 grid grid-cols-1 gap-2 @sm/pane:grid-cols-3">
             {metrics.map((metric) => (
               <div key={metric.label} className="rounded-lg border border-border-card bg-tertiary-bg px-3 py-2.5">
                 <div className="text-xs text-secondary-text">{metric.label}</div>
@@ -248,7 +248,7 @@ export function ItemDetailScreen({ item }: { item: Item }): React.JSX.Element {
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
-      <div className="flex h-[57px] min-w-0 shrink-0 items-center gap-3 border-b border-border-primary px-3 sm:px-5">
+      <div className="flex h-[57px] min-w-0 shrink-0 items-center gap-3 border-b border-border-primary px-3 @sm/pane:px-5">
         <button
           type="button"
           onClick={() => selectItem(null)}
@@ -275,7 +275,7 @@ export function ItemDetailScreen({ item }: { item: Item }): React.JSX.Element {
       </div>
 
       <div ref={setRow} className="relative flex min-h-0 min-w-0 flex-1">
-        <div className={`min-h-0 min-w-0 flex-1 overflow-y-auto p-3 sm:p-5 ${narrow ? '' : 'mr-64'}`}>
+        <div className={`min-h-0 min-w-0 flex-1 overflow-y-auto p-3 @sm/pane:p-5 ${narrow ? '' : 'mr-64'}`}>
           <div className="@container mx-auto flex min-h-full w-full max-w-5xl min-w-0 flex-col gap-6">
             <div
               key={`${itemSection}-${item.id}`}

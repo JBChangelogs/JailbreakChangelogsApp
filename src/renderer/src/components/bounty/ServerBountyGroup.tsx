@@ -68,7 +68,7 @@ export function ServerBountyGroup({ group }: { group: BountyServerGroupData }): 
 
   return (
     <div className="flex flex-col overflow-hidden rounded-xl border border-border-card">
-      <div className="flex flex-col gap-3 border-b border-border-card bg-tertiary-bg p-4 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-3 border-b border-border-card bg-tertiary-bg p-4 @3xl/pane:flex-row @3xl/pane:items-center @3xl/pane:justify-between">
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <div className="flex flex-col">
@@ -83,7 +83,7 @@ export function ServerBountyGroup({ group }: { group: BountyServerGroupData }): 
               </div>
             </div>
 
-            <span className="hidden text-2xl font-light text-tertiary-text sm:inline">|</span>
+            <span className="hidden text-2xl font-light text-tertiary-text @sm/pane:inline">|</span>
 
             <div className="flex items-center gap-3">
               <span className="text-sm font-medium text-secondary-text">
@@ -105,7 +105,7 @@ export function ServerBountyGroup({ group }: { group: BountyServerGroupData }): 
           </div>
         </div>
 
-        <div className="flex flex-col gap-2 lg:items-end">
+        <div className="flex flex-col gap-2 @3xl/pane:items-end">
           {jobId && (
             <Button
               size="sm"
@@ -148,7 +148,7 @@ export function ServerBountyGroup({ group }: { group: BountyServerGroupData }): 
       </div>
 
       <div className="bg-secondary-bg p-4">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid gap-3 @sm/pane:grid-cols-2 @3xl/pane:grid-cols-3 @5xl/pane:grid-cols-4">
           {group.bounties.map((bounty) => (
             <BountyCard key={`${bounty.userid}-${bounty.timestamp}`} bounty={bounty} />
           ))}

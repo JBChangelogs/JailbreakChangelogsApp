@@ -378,8 +378,8 @@ export function TradeSidePanel({
       >
         <div className="mb-3 flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-baseline gap-2">
-            <h3 className="text-sm font-semibold text-primary-text">{giving ? 'You give' : 'You receive'}</h3>
-            <span className="text-xs text-secondary-text tabular-nums">
+            <h3 className="text-sm font-semibold whitespace-nowrap text-primary-text">{giving ? 'You give' : 'You receive'}</h3>
+            <span className="truncate text-xs whitespace-nowrap text-secondary-text tabular-nums">
               {count} {count === 1 ? 'item' : 'items'}
             </span>
           </div>

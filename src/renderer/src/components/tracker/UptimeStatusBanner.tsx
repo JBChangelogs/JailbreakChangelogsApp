@@ -107,7 +107,7 @@ export function UptimeStatusBanner(): React.JSX.Element {
   const showSkeleton = loading && heartbeats.length === 0
 
   return (
-    <div className="@container flex min-w-0 flex-1 items-center gap-3">
+    <div className="@container hidden min-w-0 flex-1 items-center gap-3 @2xl/pane:flex">
       <div className="flex shrink-0 items-center gap-2">
         {showSkeleton ? (
           <span className="h-4 w-10 animate-pulse rounded-full bg-quaternary-bg" />

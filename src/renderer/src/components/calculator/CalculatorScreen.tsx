@@ -263,9 +263,9 @@ function ShareButton(): React.JSX.Element {
     <Tooltip>
       <TooltipTrigger asChild>
         <span>
-          <Button type="button" size="sm" variant="secondary" disabled={busy || empty || tooMany} onClick={() => void share()}>
+          <Button type="button" size="sm" variant="secondary" disabled={busy || empty || tooMany} onClick={() => void share()} aria-label="Share">
             <SvgIcon d={SHARE_PATH} className="h-3.5 w-3.5" />
-            Share
+            <span className="hidden @xl:inline">Share</span>
           </Button>
         </span>
       </TooltipTrigger>
@@ -337,7 +337,7 @@ export function CalculatorScreen(): React.JSX.Element {
     <div className="@container flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="flex h-[57px] shrink-0 items-center justify-between gap-3 border-b border-border-primary px-5">
         <h2 className="min-w-0 truncate text-sm font-semibold text-primary-text">Value Calculator</h2>
-        <div className="flex items-center gap-3">
+        <div className="flex shrink-0 items-center gap-3">
           <ScanControls />
           <div className="flex items-center gap-1.5 border-l border-border-primary pl-3">
             <TradeActions />

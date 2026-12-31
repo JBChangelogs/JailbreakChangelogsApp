@@ -203,7 +203,7 @@ function ItemRow({ item }: { item: TradeItemWire & { count: number } }): React.J
 
   return (
     <div className="flex min-w-0 items-center gap-3 border-b border-border-card px-3 py-2 transition-colors last:border-b-0 hover:bg-quaternary-bg">
-      <div className="relative aspect-video w-28 shrink-0 overflow-hidden rounded-lg border border-white/5 bg-tertiary-bg">
+      <div className="relative aspect-video w-20 shrink-0 overflow-hidden rounded-lg border border-white/5 bg-tertiary-bg @md/pane:w-28">
         {src && (
           <img
             src={src}
@@ -323,9 +323,9 @@ export function TradeAdCard({
 
   return (
     <div className="overflow-hidden rounded-xl border border-border-card bg-secondary-bg">
-      <div className="flex items-center gap-3 border-b border-border-card bg-tertiary-bg px-3 py-2">
+      <div className="flex flex-wrap items-center gap-3 border-b border-border-card bg-tertiary-bg px-3 py-2">
         <TradeUserAvatar user={ad.user} label={label} className="h-10 w-10 border border-border-card" />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-40 flex-1">
           <div className="flex min-w-0 items-center gap-2">
             <p className="truncate text-sm font-semibold text-primary-text">{label}</p>
             <UserBadges usernumber={ad.user?.usernumber} premiumType={ad.user?.premiumtype} size="sm" />
@@ -379,7 +379,7 @@ export function TradeAdCard({
             )}
           </div>
         )}
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 @3xl/pane:grid-cols-2">
           <TradeSidePreview title="Offering" items={ad.offering} />
           <TradeSidePreview title="Requesting" items={ad.requesting} />
         </div>

@@ -253,7 +253,7 @@ export function HomeScreen(): React.JSX.Element {
             focused: tab.id === activeTab.id,
             split: splitRatio !== null,
             order: index === 1 ? 2 : 0,
-            grow: splitRatio === null ? 1 : index === 0 ? splitRatio : 1 - splitRatio,
+            grow: splitRatio === null ? 1 : index === 0 ? splitRatio * 2 : (1 - splitRatio) * 2,
             onFocus: () => activate(tab.id)
           }
         ]
@@ -316,7 +316,7 @@ export function HomeScreen(): React.JSX.Element {
         {/* Always mounted, so turning tracker alerts on or off doesn't rebuild every tab under them. */}
         <RobberyTrackerProvider enabled={onTracker || robberyAlertsOn} onAlertClick={openRobberyTracker}>
           <BountyTrackerProvider enabled={onTracker || bountyAlertsOn} onAlertClick={openBountyTracker}>
-            <div data-split-root className="relative flex h-full min-w-0 flex-1">
+            <div data-split-root className="@container/split relative flex h-full min-w-0 flex-1 overflow-hidden">
               {shownSplit && <SplitDivider />}
               <SplitDropOverlay />
               {paneTabs.map((tab) => (
@@ -387,7 +387,7 @@ function Pane({
         onPointerDownCapture={visible && split && !slot.focused ? slot.onFocus : undefined}
         onFocusCapture={visible && split && !slot.focused ? slot.onFocus : undefined}
         style={visible && split ? { order: slot.order, flex: `${slot.grow} 1 0%` } : undefined}
-        className={`flex h-full min-h-0 min-w-0 flex-1 ${visible ? 'relative' : HIDDEN_PANE}`}
+        className={`@container/pane flex h-full min-h-0 flex-1 ${visible ? 'relative' : HIDDEN_PANE} ${visible && split ? `min-w-80 ${slot.focused ? '' : '@max-[40rem]/split:hidden'}` : 'min-w-0'}`}
       >
         <PaneVisibleContext.Provider value={visible}>
           <DeferredMount>{main}</DeferredMount>

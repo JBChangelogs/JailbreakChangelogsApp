@@ -313,7 +313,7 @@ export function InventoryItemCard({
         </div>
       )}
       <div className={cn('mb-4 text-left', copyNumber !== undefined && 'pr-10')}>
-        <h2 className="mb-1 text-2xl tracking-wide break-words text-primary-text">{item.title}</h2>
+        <h2 className="mb-1 font-bangers text-2xl tracking-wide wrap-break-word text-primary-text">{item.title}</h2>
         <CategoryChip type={item.categoryTitle} />
       </div>
       <div className="relative mb-3 aspect-video w-full overflow-hidden rounded-lg bg-secondary-bg">

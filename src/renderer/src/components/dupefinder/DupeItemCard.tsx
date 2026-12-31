@@ -241,7 +241,7 @@ export function DupeItemCard({
       )}
 
       <div className="mb-4 pr-10">
-        <h2 className="mb-1 text-2xl leading-tight tracking-wide break-words text-primary-text">{item.title}</h2>
+        <h2 className="mb-1 font-bangers text-2xl leading-tight tracking-wide wrap-break-word text-primary-text">{item.title}</h2>
         <span
           className="inline-flex h-6 items-center gap-1.5 rounded-md border px-2.5 text-xs leading-none font-medium text-primary-text"
           style={{ borderColor: color, backgroundColor: `${color}22` }}

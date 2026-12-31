@@ -52,6 +52,7 @@
 
 @theme {
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-bangers: "Bangers", var(--font-sans);
   --color-primary-bg: #121317;
   --color-secondary-bg: #17181d;
   --color-tertiary-bg: #1c1e24;
@@ -534,6 +535,12 @@ html:not(.keyboard-nav) :focus-visible {
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--color-border-primary) transparent;
+}
+
+@font-face {
+  font-family: 'Bangers';
+  src: url('./fonts/bangers-latin.woff2') format('woff2');
+  font-display: swap;
 }
 
 @font-face {

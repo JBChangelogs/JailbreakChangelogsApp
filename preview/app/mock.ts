@@ -12,6 +12,7 @@ import { parseCashValue } from '@renderer/lib/itemValueUtils'
 
 const API = 'https://api.jailbreakchangelogs.com'
 const INV = 'https://data.jailbreakchangelogs.com'
+const OLD_INV = 'https://inventories.jailbreakchangelogs.com'
 const now = Math.floor(Date.now() / 1000)
 
 // randomUUID only exists on HTTPS pages (Electron always has it), so the preview would die on plain HTTP.
@@ -54,11 +55,17 @@ try {
 } catch {
   // Opened on its own or cross-origin: no custom theme.
 }
+if (params.get('themebg')) {
+  const theme = { share_code: 'PREVBG23', label: 'Preview', scheme: 'dark', vars: {}, logo_filter: null, icon: null, pack: { background: 'https://uploads.jailbreakchangelogs.com/theme-packs/preview.webp' } }
+  customThemes.set(theme.share_code, theme)
+  localStorage.setItem('custom_theme', JSON.stringify(theme))
+}
 // The tour opens the app straight on the chapter's tab.
 const activeTab = params.get('tab') ?? 'messages'
 const tabs = (params.get('tabs') ?? [...new Set(['messages', activeTab])].join(',')).split(',').map((type) => ({ id: `${type}-tab`, type }))
 localStorage.setItem('jbcl:tabs', JSON.stringify({ tabs, activeId: tabs.find((t) => t.type === activeTab)?.id ?? tabs[0].id }))
 localStorage.setItem('jbcl:navigation-mode', params.get('nav') === 'simple' ? 'simple' : 'tabs')
+if (params.get('bookmarks')) localStorage.setItem('jbcl:tab-bookmarks', JSON.stringify([{ id: 'b1', type: 'values', title: 'Values | Javelin', state: {} }, { id: 'b2', type: 'tradehistory', title: 'Trade History | Jakobiis', state: {} }, { id: 'b3', type: 'inventory', title: 'Inventory | v3kmw', state: {} }, { id: 'b4', type: 'calculator', title: 'Calculator', state: {} }]))
 localStorage.setItem('jbcl:restore-tabs', 'auto')
 localStorage.setItem('jbcl:tabs-notice', 'false')
 localStorage.setItem('jbcl:overlay-notice', 'false')
@@ -75,6 +82,111 @@ for (const p of people) p.presence = { status: online.has(p.id) ? 'Online' : 'Of
 localStorage.setItem('jbcl:last-selected-conversation-id', sencha.id)
 // Keep a joined robbery on screen so the tour can show it.
 localStorage.setItem('jbcl:hide-joined-servers', 'false')
+
+function sessionTrades(): unknown {
+  type Row = { first_time: number; last_time: number }
+  const source = routes[`${OLD_INV}/trades/user/120276120`] as { completed: Row[]; pending: Row[] }
+  const completed = [...source.completed]
+    .sort((a, b) => b.last_time - a.last_time)
+    .map((trade, i) => (i < 6 ? { ...trade, first_time: now - 300 - i * 420, last_time: now - 300 - i * 420 } : trade))
+  return { completed, pending: source.pending }
+}
+
+function ownInventory(): unknown {
+  const valued = items.filter((item) => parseCashValue(item.cash_value) > 0).sort((a, b) => parseCashValue(b.cash_value) - parseCashValue(a.cash_value))
+  const owned = valued.filter((_, i) => i % 7 === 3).slice(0, 45)
+  return {
+    data: owned.map((item, i) => ({ id: item.id, is_original_owner: i % 9 === 0 })),
+    duplicates: owned.filter((_, i) => i % 5 === 1).map((item) => ({ id: item.id }))
+  }
+}
+
+function fullInventory(userId: string): unknown {
+  const valued = items.filter((item) => parseCashValue(item.cash_value) > 0)
+  const pick = valued.filter((_, i) => (i + Number(userId.slice(-2))) % 6 === 0).slice(0, 60)
+  const traders = [176754054, 1210210, 2207291, 98723145, 55512301, 33019282]
+  const record = (item: Item, i: number): unknown => ({
+    id: `${userId}-${item.id}-${i}`,
+    item_id: item.id,
+    title: item.name,
+    categoryTitle: item.type,
+    level: null,
+    season: null,
+    timesTraded: item.metadata?.TimesTraded ?? (i * 37) % 900,
+    uniqueCirculation: item.metadata?.UniqueCirculation ?? 500,
+    history: [
+      ...traders.slice(0, (i % 5) + 1).map((id, n) => ({ UserId: id, TradeTime: ago(86400 * (i + 40 - n * 6)) })),
+      { UserId: Number(userId), TradeTime: ago(86400 * i) }
+    ],
+    info: [
+      { title: 'Original Owner', value: i % 5 === 0 ? userId : '176754054' },
+      { title: 'Created At', value: new Date((now - 86400 * (400 + i * 9)) * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) },
+      { title: 'Cash Value', value: item.cash_value },
+      { title: 'Duped Value', value: item.duped_value }
+    ],
+    isOriginalOwner: i % 5 === 0,
+    ...(i === 4 ? { Sign: ['Badimo'] } : {})
+  })
+  const data = pick.filter((_, i) => i % 7 !== 2).map(record)
+  const copies = pick.slice(0, 3).map((item, i) => record(item, 100 + i))
+  const duplicates = pick.filter((_, i) => i % 7 === 2).map(record)
+  return {
+    user_id: userId,
+    trade_note: { note: 'LF hypers and torpedo, NFT the Javelin' },
+    data: [...data, ...copies],
+    duplicates,
+    item_count: data.length + copies.length,
+    dupe_count: duplicates.length,
+    level: 47,
+    money: 18_450_000,
+    xp: 92_000,
+    gamepasses: ['VIP', 'PremiumGarage', 'TradingVIP', 'Stereo'],
+    scan_count: 38,
+    bot_id: '4410020044',
+    created_at: ago(86400 * 210),
+    updated_at: ago(5400)
+  }
+}
+
+function networthHistory(userId: string): unknown[] {
+  const inv = fullInventory(userId) as { data: { categoryTitle: string; info: { title: string; value: string }[] }[]; duplicates: unknown[]; money: number }
+  const byCat: Record<string, number> = {}
+  let total = 0
+  for (const item of inv.data) {
+    const value = Math.max(0, parseCashValue(item.info[2].value))
+    byCat[item.categoryTitle] = (byCat[item.categoryTitle] ?? 0) + value
+    total += value
+  }
+  const percentages = Object.fromEntries(Object.entries(byCat).map(([k, v]) => [k, (v / total) * 100]))
+  return Array.from({ length: 24 }, (_, i) => {
+    const scale = 1 - i * 0.025 + (i % 3) * 0.01
+    return {
+      snapshot_time: ago(86400 * 5 * i + 5400),
+      networth: Math.round((total + 42_000_000 + inv.money) * scale),
+      inventory_value: Math.round(total * scale),
+      inventory_count: inv.data.length - Math.floor(i / 3),
+      money: Math.round(inv.money * scale),
+      duplicates_count: inv.duplicates.length,
+      duplicates_value: Math.round(42_000_000 * scale),
+      percentages
+    }
+  })
+}
+
+const lfgUser = (p: UserProfile, robloxName: string): unknown => ({
+  id: p.id,
+  username: p.username,
+  global_name: p.global_name,
+  avatar_url: p.avatar ? `https://cdn.discordapp.com/avatars/${p.id}/${p.avatar}.png` : null,
+  roblox_display_name: robloxName
+})
+const lfgRatings = { visible: true, raters: 6, tags: [{ value: 'friendly', label: 'Friendly', positive: true, count: 5 }, { value: 'good_comms', label: 'Good comms', positive: true, count: 3 }] }
+const lfgPosts = (): unknown[] => [
+  { id: 41, activity: 'robberies', title: 'Grinding robberies all night, need 2 more', description: 'Doing every store and the big three on rotation. Need people who can hold the getaway car. VC preferred but not required.', tags: ['cash_grinding', 'voice_chat', 'north_america'], max_members: 4, member_count: 2, members: [lfgUser(sencha, 'SenchaTF'), lfgUser(kas, 'kasjb')], created_at: ago(1500), expires_at: now + 19800, status: 'open', user: lfgUser(sencha, 'SenchaTF'), ratings: lfgRatings },
+  { id: 40, activity: 'bounty_hunting', title: 'Bounty squad, taking down top criminals', description: '', tags: ['roblox_chat', 'europe'], max_members: 3, member_count: 1, created_at: ago(3600), expires_at: now + 18000, status: 'open', user: lfgUser(smyke, 'smykejb'), ratings: { visible: false, raters: 0, tags: [] } },
+  { id: 39, activity: 'hyperchrome_grinding', title: 'HyperShift grind, level 5 pity', description: 'Splitting robberies to max out pity for everyone.', tags: ['contract_grinding', 'voice_chat'], max_members: 5, member_count: 5, created_at: ago(7200), expires_at: now + 14400, status: 'full', user: lfgUser(pika, 'pikapals'), ratings: lfgRatings },
+  { id: 38, activity: 'own_server', title: 'Chill private server, airdrops and chat', description: 'My server, all welcome. No exploiting.', tags: ['airdrops', 'roblox_chat', 'oceania'], max_members: 8, member_count: 3, created_at: ago(9000), expires_at: now + 12600, status: 'open', user: lfgUser(me, 'JBCLDev'), ratings: lfgRatings, group_id: 'g-lfg-38' }
+]
 
 let nextId = 1000
 function msg(from: UserProfile, to: UserProfile, secondsAgo: number, content: string, extra: Partial<MessageItem> = {}): MessageItem {
@@ -176,16 +288,27 @@ const robberies = [
 /* ---------- Routes ---------- */
 
 type Handler = (url: URL, body: unknown, match: RegExpMatchArray) => unknown
+const PASS = Symbol('pass')
+const onInv = (handle: Handler): Handler => (u, body, m) => (u.origin === INV ? handle(u, body, m) : PASS)
 let inviteCode = 'K7MPX4QD'
 const conversation = (id: string): MessageItem[] => threads.get(id) ?? []
 const handlers: [string, RegExp, Handler][] = [
   ['GET', /^\/v2\/themes\/shared\/([A-Z0-9]+)$/i, (_url, _body, match) => customThemes.get(match[1].toUpperCase())],
-  ['GET', /^\/v2\/users\/me$/, () => me],
+  ['GET', /^\/v2\/users\/me$/, () => ({
+    ...me,
+    roblox: {
+      roblox_id: String(me.roblox_id),
+      roblox_username: me.roblox_username,
+      roblox_display_name: (me as UserProfile & { roblox_display_name?: string }).roblox_display_name,
+      roblox_avatar: (me as UserProfile & { roblox_avatar?: string }).roblox_avatar,
+      roblox_join_date: (me as UserProfile & { roblox_join_date?: number }).roblox_join_date
+    }
+  })],
   ['GET', /^\/v2\/users\/me\/experiments$/, () => ({ experiments: { app_available: 'treatment' } })],
   ['GET', /^\/v2\/users\/me\/blocked-users$/, () => ({ blocked_users: [] })],
   ['GET', /^\/v2\/users\/me\/settings$/, () => ({})],
   ['GET', /^\/v2\/users\/batch$/, (u) => people.filter((p) => u.searchParams.get('ids')?.split(',').includes(p.id))],
-  ['GET', /^\/v2\/users\/(\d+)$/, (_, __, m) => people.find((p) => p.id === m[1])],
+  ['GET', /^\/v2\/users\/(\d+)$/, (u, __, m) => (u.origin === INV ? PASS : people.find((p) => p.id === m[1]))],
   ['GET', /^\/v2\/conversations$/, () => {
     const conversations = [...threads].map(([id, list]) => ({
       recipient_id: id, message: list[list.length - 1], message_count: list.length,
@@ -245,6 +368,53 @@ const handlers: [string, RegExp, Handler][] = [
     const saved = (routes[`${INV}/proxy/users`] as { data: { name: string }[] }).data
     return { data: saved.filter((user) => wanted.includes(user.name.toLowerCase())) }
   }],
+  ['GET', /^\/trades\/user\/(\d+)$/, (_, __, m) => (m[1] === String(me.roblox_id) ? sessionTrades() : undefined)],
+  ['GET', /^\/trades\/user\/(\d+)\/activity$/, (_, __, m) => (m[1] === String(me.roblox_id) ? routes[`${OLD_INV}/trades/user/120276120/activity`] : undefined)],
+  ['GET', /^\/user\/inventory$/, (u) => (u.searchParams.get('id') === String(me.roblox_id) ? ownInventory() : undefined)],
+  ['GET', /^\/user$/, (u) => fullInventory(u.searchParams.get('id') ?? '1')],
+  ['GET', /^\/v2\/users\/(\d+)$/, onInv((_, __, m) => fullInventory(m[1]))],
+  ['GET', /^\/v2\/users\/(\d+)\/networth\/history$/, onInv((_, __, m) => networthHistory(m[1]))],
+  ['GET', /^\/v2\/users\/(\d+)\/money\/history$/, onInv(() => Array.from({ length: 30 }, (_, i) => ({ money: 18_450_000 - i * 310_000 + (i % 4) * 120_000, updated_at: ago(86400 * 4 * i + 5400) })))],
+  ['GET', /^\/v2\/users\/(\d+)\/scans$/, onInv(() => Array.from({ length: 38 }, (_, i) => ({ scan_id: `scan-${i}`, created_at: ago(86400 * 5 * i + 5400) })))],
+  ['GET', /^\/queue\/position\/(\d+)$/, onInv(() => undefined)],
+  ['GET', /^\/v2\/users\/(\d+)\/inventory\/history$/, onInv((_, __, m) => ({
+    as_of: ago(86400 * 20),
+    items: (fullInventory(m[1]) as { data: { id: string; item_id: number; title: string; categoryTitle: string; isOriginalOwner: boolean }[] }).data.slice(0, 9).map((item, i) => ({
+      item_id: item.id, branch_id: `b${i}`, catalog_item_id: item.item_id, title: item.title, category_title: item.categoryTitle,
+      held_since: ago(86400 * (30 + i * 7)), original_owner: i % 3 ? String(sencha.roblox_id ?? '1') : null, is_original_owner: item.isOriginalOwner, is_duplicated: i === 4,
+      history: [{ from_user_id: String(kas.roblox_id ?? '2'), to_user_id: m[1], trade_time: ago(86400 * (30 + i * 7)), gap: false }]
+    }))
+  }))],
+  ['GET', /^\/v2\/item-instances\/[^/]+\/owner$/, onInv(() => ({ duplicated_since: false, owners: [{ user_id: String(flik.roblox_id ?? '3'), last_seen: ago(7200), still_held: true, left_at: null }] }))],
+  ['GET', /^\/v2\/me\/scan$/, onInv(() => undefined)],
+  ['POST', /^\/v2\/me\/scan$/, onInv(() => ({ scan: { user_id: String(me.roblox_id) } }))],
+  ['GET', /^\/v2\/users\/by-roblox-id\/(\d+)$/, (u, __, m) => (u.origin === API && m[1] === String(me.roblox_id) ? { id: me.id, username: me.username, global_name: me.global_name } : undefined)],
+  ['POST', /^\/v2\/comments\/images$/, () => ({ url: 'https://uploads.jailbreakchangelogs.com/comment-images/preview.png' })],
+  ['GET', /^\/v2\/comments\/sorts$/, () => [{ group: 'Date', sorts: [{ value: 'newest', label: 'Newest First' }, { value: 'oldest', label: 'Oldest First' }] }, { group: 'Activity', sorts: [{ value: 'activity', label: 'Recent Activity' }, { value: 'reactions', label: 'Most Reactions' }] }]],
+  ['GET', /^\/v2\/comments$/, (u) => ({ page: 1, total: 3, total_pages: 1, size: 20, items: [
+    { id: 901, content: 'Clean inventory, that Torpedo is insane', date: ago(5400), item_id: Number(u.searchParams.get('item_id')), item_type: u.searchParams.get('item_type'), edited_at: null, parent_id: null, reply_to_id: null, user: { ...sencha, roblox_display_name: 'Banana', premiumtype: 3, usernumber: 12 }, reactions: { '🔥': [kas, me, flik, trevor, pika], '😂': [flik], '👍': [kas], '❤️': [trevor], '😮': [pika], '🎉': [smyke], '💯': [kas] }, replies: [
+      { id: 903, content: 'thanks!', date: ago(3600), item_id: Number(u.searchParams.get('item_id')), item_type: u.searchParams.get('item_type'), edited_at: null, parent_id: 901, reply_to_id: 901, user: { ...me, premiumtype: 2 }, reactions: {} },
+      { id: 904, content: 'how much did you pay for it', date: ago(1800), item_id: Number(u.searchParams.get('item_id')), item_type: u.searchParams.get('item_type'), edited_at: ago(1700), parent_id: 901, reply_to_id: 903, user: { ...flik }, reactions: {} }] },
+    { id: 902, content: 'Down to trade for the Beam Hybrid?', date: ago(86400), item_id: Number(u.searchParams.get('item_id')), item_type: u.searchParams.get('item_type'), edited_at: null, parent_id: null, reply_to_id: null, user: { ...kas }, reactions: {} },
+    { id: 905, content: Array.from({ length: 8 }, (_, i) => `line ${i + 1} of a long comment about this inventory`).join('\n'), date: ago(86400 * 210), item_id: Number(u.searchParams.get('item_id')), item_type: u.searchParams.get('item_type'), edited_at: null, parent_id: null, reply_to_id: null, user: { ...trevor }, reactions: {} }
+  ] })],
+  ['GET', /^\/v2\/lfg-posts\/activities$/, () => [{ value: 'robberies', label: 'Robberies' }, { value: 'mansion_hopping', label: 'Mansion Hopping' }, { value: 'community_server', label: 'Community Private Server' }, { value: 'own_server', label: 'Own Private Server' }, { value: 'hyperchrome_grinding', label: 'Hyperchrome Grinding' }, { value: 'bounty_hunting', label: 'Bounty Hunting' }]],
+  ['GET', /^\/v2\/lfg-posts\/tags$/, () => [{ group: 'Goal', tags: [{ value: 'cash_grinding', label: 'Cash Grinding' }, { value: 'contract_grinding', label: 'Contract Grinding' }, { value: 'airdrops', label: 'Airdrops' }] }, { group: 'Chat', tags: [{ value: 'voice_chat', label: 'Voice Chat' }, { value: 'roblox_chat', label: 'Roblox Chat' }] }, { group: 'Region', tags: [{ value: 'north_america', label: 'North America' }, { value: 'europe', label: 'Europe' }, { value: 'asia', label: 'Asia' }, { value: 'oceania', label: 'Oceania' }] }]],
+  ['GET', /^\/v2\/lfg-posts\/sorts$/, () => [{ group: 'Date', sorts: [{ value: 'newest', label: 'Newest First' }, { value: 'ending_soon', label: 'Ending Soon' }] }, { group: 'Group', sorts: [{ value: 'most_spots', label: 'Most Open Spots' }] }]],
+  ['GET', /^\/v2\/lfg-posts$/, (u) => {
+    const activity = u.searchParams.get('activity')
+    const list = lfgPosts().filter((p) => !activity || activity.split(',').includes((p as { activity: string }).activity))
+    return { total: list.length, items: list, page: 1, total_pages: 1, size: 24 }
+  }],
+  ['GET', /^\/v2\/lfg-posts\/(\d+)$/, (_, __, m) => lfgPosts().find((p) => (p as { id: number }).id === Number(m[1]))],
+  ['GET', /^\/v2\/lfg-posts\/(\d+)\/requests$/, () => [{ note: 'I can drive, have the Torpedo', created_at: ago(300), user: lfgUser(flik, 'flikjb'), ratings: lfgRatings }, { note: '', created_at: ago(900), user: lfgUser(trevor, 'trevor_jb'), ratings: { visible: false, raters: 0, tags: [] } }]],
+  ['GET', /^\/v2\/users\/me\/lfg-groups/, () => ({ total: 2, page: 1, total_pages: 1, items: [{ group_id: 'g-lfg-30', in_chat: true, post: { id: 30, title: 'Mansion runs before the update', activity: 'mansion_hopping' }, joined_at: ago(90000), ended_at: ago(80000), members: [lfgUser(flik, 'flikjb'), lfgUser(trevor, 'trevor_jb'), lfgUser(kas, 'kasjb')] }, { group_id: 'g-lfg-22', in_chat: false, post: null, joined_at: ago(300000), ended_at: ago(290000), members: [] }] })],
+  ['GET', /^\/v2\/users\/me\/lfg-teammates$/, () => ({ tags: [{ value: 'friendly', label: 'Friendly', positive: true }, { value: 'good_comms', label: 'Good comms', positive: true }, { value: 'skilled', label: 'Skilled', positive: true }, { value: 'helpful', label: 'Helpful', positive: true }, { value: 'toxic', label: 'Toxic', positive: false }, { value: 'afk', label: 'Went AFK', positive: false }], teammates: [{ user: lfgUser(flik, 'flikjb'), tags: [], can_rate_until: now + 86400 }, { user: lfgUser(trevor, 'trevor_jb'), tags: [], can_rate_until: now + 86400 }, { user: lfgUser(kas, 'kasjb'), tags: ['friendly'], can_rate_until: now + 86400 }] })],
+  ['GET', /^\/v2\/users\/me\/lfg-age-group$/, () => ({ age_group: null, can_change_at: null, options: ['13-15', '16-17', '18-20', '21+'] })],
+  ['GET', /^\/v2\/users\/[^/]+\/lfg-ratings$/, () => ({ ...lfgRatings, tags: [...lfgRatings.tags, { value: 'skilled', label: 'Skilled', positive: true, count: 2 }, { value: 'helpful', label: 'Helpful', positive: true, count: 4 }, { value: 'toxic', label: 'Toxic', positive: false, count: 0 }] })],
+  ['GET', /^\/v2\/users\/[^/]+\/servers$/, () => [{ id: 7 }]],
+  ['GET', /^\/v2\/users\/me\/lfg-posts$/, () => params.get('lfgempty') ? [] : lfgPosts().filter((p) => (p as { id: number }).id === 38)],
+  ['GET', /^\/v2\/users\/me\/lfg-requests$/, () => params.get('lfgempty') ? [] : [{ note: 'hey!', status: 'pending', created_at: ago(600), post: lfgPosts()[0], group_id: null }]],
   ['GET', /^\/servers\/regions$/, (u) => Object.fromEntries((u.searchParams.get('ids') ?? '').split(',').map((id) => [id, regions[id] ?? null]))]
 ]
 
@@ -260,10 +430,12 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Res
   for (const [m, pattern, handle] of handlers) {
     const match = m === method && url.pathname.match(pattern)
     if (!match) continue
-    const data = handle(url, init?.body ? JSON.parse(String(init.body)) : null, match)
+    const data = handle(url, typeof init?.body === "string" ? JSON.parse(init.body) : null, match)
+    if (data === PASS) continue
     return data === undefined ? json({ message: 'Not found' }, 404) : json(data)
   }
-  const snap = routes[url.href] ?? routes[url.origin + url.pathname]
+  const recorded = url.origin === INV ? new URL(url.pathname + url.search, OLD_INV) : url
+  const snap = routes[url.href] ?? routes[url.origin + url.pathname] ?? routes[recorded.href] ?? routes[recorded.origin + recorded.pathname]
   if (snap !== undefined) return json(snap)
   console.warn('[preview] no mock for', method, url.href)
   return json({ message: 'Not available in the preview' }, 404)
@@ -419,8 +591,8 @@ export const preview = {
       custom ? { action: 'set', key: 'custom_theme', value: custom.share_code } : { action: 'delete', key: 'custom_theme' }
     )
   },
-  robloxActivity: (placeId: string | null, jobId: string | null = null) =>
-    subscribers.get('onRobloxActivityChanged')?.forEach((cb) => cb({ placeId, jobId, game: placeId ? 'Jailbreak' : null })),
+  robloxActivity: (placeId: string | null, jobId: string | null = null, joinedAt: string | null = null) =>
+    subscribers.get('onRobloxActivityChanged')?.forEach((cb) => cb({ placeId, jobId, game: placeId ? 'Jailbreak' : null, joinedAt })),
   finishSnip() {
     finishSnip?.(scanOf(TOP_CARDS))
     finishSnip = null

@@ -63,7 +63,10 @@ if (params.get('themebg')) {
 // The tour opens the app straight on the chapter's tab.
 const activeTab = params.get('tab') ?? 'messages'
 const tabs = (params.get('tabs') ?? [...new Set(['messages', activeTab])].join(',')).split(',').map((type) => ({ id: `${type}-tab`, type }))
-localStorage.setItem('jbcl:tabs', JSON.stringify({ tabs, activeId: tabs.find((t) => t.type === activeTab)?.id ?? tabs[0].id }))
+const splitPair = params.get('split')?.split(',')
+if (splitPair?.length === 2) for (const type of splitPair) if (!tabs.some((t) => t.type === type)) tabs.push({ id: `${type}-tab`, type })
+const split = splitPair?.length === 2 ? { left: `${splitPair[0]}-tab`, right: `${splitPair[1]}-tab`, ratio: Number(params.get('ratio') ?? 0.5) } : null
+localStorage.setItem('jbcl:tabs', JSON.stringify({ tabs, activeId: split?.left ?? tabs.find((t) => t.type === activeTab)?.id ?? tabs[0].id, split }))
 localStorage.setItem('jbcl:navigation-mode', params.get('nav') === 'simple' ? 'simple' : 'tabs')
 if (params.get('bookmarks')) localStorage.setItem('jbcl:tab-bookmarks', JSON.stringify([{ id: 'b1', type: 'values', title: 'Values | Javelin', state: {} }, { id: 'b2', type: 'tradehistory', title: 'Trade History | Jakobiis', state: {} }, { id: 'b3', type: 'inventory', title: 'Inventory | v3kmw', state: {} }, { id: 'b4', type: 'calculator', title: 'Calculator', state: {} }]))
 localStorage.setItem('jbcl:restore-tabs', 'auto')

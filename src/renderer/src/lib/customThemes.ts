@@ -20,7 +20,10 @@ export interface CustomTheme {
   vars: Record<string, string>
   logo_filter: string | null
   icon: string | null
+  background: string | null
 }
+
+const THEME_PACK_IMAGE = /^https:\/\/uploads\.jailbreakchangelogs\.com\/theme-packs\/[^\s"'()\\]+$/
 
 export const SHARE_CODE = /^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}$/
 // Only colors: a custom theme can't move layout variables.
@@ -40,6 +43,12 @@ export function parseShareCode(input: string): string | null {
   return SHARE_CODE.test(code) ? code : null
 }
 
+function packBackground(raw: unknown): string | null {
+  const t = raw as { background?: unknown; pack?: { background?: unknown } | null } | null
+  const value = t?.pack?.background ?? t?.background
+  return typeof value === 'string' && THEME_PACK_IMAGE.test(value) ? value : null
+}
+
 /** Checks a theme from the API or storage; its values end up in a <style> tag. */
 export function sanitizeCustomTheme(raw: unknown): CustomTheme | null {
   const t = raw as Partial<CustomTheme> | null
@@ -52,7 +61,8 @@ export function sanitizeCustomTheme(raw: unknown): CustomTheme | null {
       Object.entries(t.vars ?? {}).filter(([key, value]) => COLOR_KEY.test(key) && safeValue(value))
     ),
     logo_filter: safeValue(t.logo_filter) ? t.logo_filter : null,
-    icon: typeof t.icon === 'string' && ICON.test(t.icon) ? t.icon : null
+    icon: typeof t.icon === 'string' && ICON.test(t.icon) ? t.icon : null,
+    background: packBackground(raw)
   }
 }
 

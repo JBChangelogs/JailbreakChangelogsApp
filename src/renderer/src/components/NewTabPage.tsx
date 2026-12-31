@@ -4,6 +4,7 @@ import { HomeAccountBar } from '@renderer/components/AccountPanel'
 import { ThemeIcon } from '@renderer/components/ui/theme-icon'
 import { useAuth } from '@renderer/contexts/AuthContext'
 import { useTheme } from '@renderer/contexts/ThemeContext'
+import { NewTabBackground } from '@renderer/components/NewTabBackground'
 import { useSettingsPage } from '@renderer/contexts/SettingsPageContext'
 import { getTabUsage, SINGLE_INSTANCE_TABS, TAB_TYPES, useTabs, useTabId, type TabType } from '@renderer/contexts/TabsContext'
 import { getItemImagePath, handleImageError } from '@renderer/lib/itemValueUtils'
@@ -17,17 +18,18 @@ const SITE = 'https://jailbreakchangelogs.com'
 const ASSETS = 'https://assets.jailbreakchangelogs.com'
 const BANNER_URL = `${ASSETS}/assets/logos/JBCL_Long_Transparent.webp`
 const SEARCH_DEBOUNCE_MS = 250
-const GRID = 'mx-auto grid w-full grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3'
+const GRID = 'mx-auto grid w-full auto-rows-fr grid-cols-3 gap-3 @2xl:grid-cols-4 @4xl:grid-cols-6'
 const MAX_COLUMNS = 6
 
 function gridWidth(count: number): string {
   const columns = Math.ceil(count / Math.ceil(count / MAX_COLUMNS))
   return `${columns * 8.5 + (columns - 1) * 0.75}rem`
 }
+const BOOKMARK_CELL = 'w-[calc((100%-1.5rem)/3)] @2xl:w-[calc((100%-2.25rem)/4)] @4xl:w-[calc((100%-3.75rem)/6)]'
 const TILE =
-  'flex flex-col items-center gap-2.5 rounded-2xl p-4 text-center transition-colors hover:bg-secondary-bg focus-visible:bg-secondary-bg focus-visible:outline-none short:gap-1.5 short:p-2'
+  'flex flex-col items-center gap-2.5 rounded-2xl border border-border-card/70 bg-secondary-bg/70 p-4 text-center shadow-md shadow-black/10 transition-[background-color,border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-button-info/50 hover:bg-secondary-bg/95 focus-visible:border-button-info focus-visible:bg-secondary-bg/95 focus-visible:outline-none motion-reduce:transform-none short:gap-1.5 short:p-2'
 const TILE_ICON =
-  'flex h-12 w-12 items-center justify-center rounded-full bg-tertiary-bg text-secondary-text transition-colors group-hover:text-button-info short:h-10 short:w-10 [&_svg]:h-5 [&_svg]:w-5'
+  'flex h-12 w-12 items-center justify-center rounded-full bg-tertiary-bg text-primary-text transition-colors group-hover:bg-button-info/15 group-hover:text-button-info group-focus-visible:text-button-info short:h-10 short:w-10 [&_svg]:h-5 [&_svg]:w-5'
 const RESULTS_PER_GROUP = 5
 
 interface Shortcut {
@@ -290,15 +292,17 @@ export function NewTabPage(): React.JSX.Element {
 
   let rowIndex = -1
   return (
-    <div className="relative flex h-full min-h-0 flex-1 flex-col items-center overflow-y-auto px-6 py-14 short:py-12">
+    <div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col">
+    <NewTabBackground />
+    <div className="relative z-10 flex h-full min-h-0 flex-1 flex-col items-center overflow-y-auto px-6 py-14 short:py-12">
       <div className="absolute top-3 right-4">
         <HomeAccountBar />
       </div>
-      <div className="my-auto flex w-full flex-col items-center">
+      <div className="@container my-auto flex w-full flex-col items-center">
       <h1 className="mb-8 w-full max-w-md short:mb-5 short:max-w-72">
         <img src={BANNER_URL} alt="Jailbreak Changelogs" className="w-full" draggable={false} />
       </h1>
-      <div className="relative z-20 mb-8 w-full max-w-2xl short:mb-3">
+      <div className="relative z-20 mb-6 w-full short:mb-3" style={{ maxWidth: gridWidth(quickTools.length) }}>
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -313,8 +317,8 @@ export function NewTabPage(): React.JSX.Element {
           onKeyDown={onKeyDown}
           placeholder="Search Jailbreak Changelogs"
           aria-label="Search"
-          className={`h-12 w-full border border-border-card bg-secondary-bg px-5 text-base text-primary-text placeholder-secondary-text outline-none ${
-            open ? 'rounded-t-3xl border-b-transparent shadow-lg' : 'rounded-full shadow-sm focus:border-button-info'
+          className={`h-12 w-full border border-border-card bg-secondary-bg/90 px-5 text-base text-primary-text placeholder-secondary-text outline-none ${
+            open ? 'rounded-t-3xl border-b-transparent shadow-lg' : 'rounded-full shadow-lg shadow-black/20 focus:border-button-info focus:bg-secondary-bg'
           }`}
         />
       </form>
@@ -431,27 +435,29 @@ export function NewTabPage(): React.JSX.Element {
       </div>
 
       {bookmarks.length > 0 && (
-        <section className="mt-4 w-full short:mt-2" style={{ maxWidth: gridWidth(quickTools.length) }}>
-          <h2 className="mb-1 flex items-center gap-3 px-4 text-xs font-medium text-tertiary-text">
+        <section className="mt-6 w-full short:mt-2" style={{ maxWidth: gridWidth(quickTools.length) }}>
+          <h2 className="mb-2 flex items-center gap-3 px-1 text-xs font-semibold text-secondary-text">
+            <span className="h-px flex-1 bg-border-primary" />
             Bookmarks
             <span className="h-px flex-1 bg-border-primary" />
           </h2>
-          <div className={GRID} style={{ maxWidth: gridWidth(quickTools.length) }}>
+          <div className="mx-auto flex w-full flex-wrap justify-center gap-3" style={{ maxWidth: gridWidth(quickTools.length) }}>
             {bookmarks.map((bookmark) => {
               const { label, Icon } = TAB_INFO[bookmark.type]
-              const title = bookmark.title.startsWith(`${label} | `) ? bookmark.title.slice(label.length + 3) : bookmark.title
+              const detail = bookmark.title.startsWith(`${label} | `) ? bookmark.title.slice(label.length + 3) : bookmark.title === label ? '' : bookmark.title
               return (
-                <div key={bookmark.id} className="group relative">
+                <div key={bookmark.id} className={`group relative ${BOOKMARK_CELL}`}>
                   <button
                     type="button"
                     onClick={() => openBookmark(bookmark, tabId)}
-                    className={`w-full ${TILE}`}
+                    className={`h-full w-full ${TILE}`}
                   >
                     <span className={TILE_ICON}>
                       <Icon />
                     </span>
-                    <span className="w-full truncate text-sm text-primary-text" title={bookmark.title}>
-                      {title}
+                    <span className="flex w-full flex-col items-center" title={bookmark.title}>
+                      <span className="w-full truncate text-sm text-primary-text">{label}</span>
+                      {detail && <span className="w-full truncate text-xs text-secondary-text">{detail}</span>}
                     </span>
                   </button>
                   <button
@@ -471,6 +477,7 @@ export function NewTabPage(): React.JSX.Element {
         </section>
       )}
       </div>
+    </div>
     </div>
   )
 }

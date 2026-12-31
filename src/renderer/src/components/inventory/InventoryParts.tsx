@@ -230,14 +230,14 @@ export function CategoryPieCard({
   rows: (entry: PieEntry) => React.ReactNode
 }): React.JSX.Element {
   return (
-    <div className="rounded-lg border border-border-card bg-secondary-bg p-4">
-      <div className="mb-2 text-center text-lg font-semibold text-primary-text">{title}</div>
+    <div className="flex flex-col rounded-xl border border-border-card bg-tertiary-bg/40 p-4">
+      <div className="mb-2 text-center text-sm font-semibold text-primary-text">{title}</div>
       {description && <p className="mb-3 text-center text-sm leading-relaxed text-secondary-text">{description}</p>}
       {isEmpty ? (
         <div className="py-10 text-center text-secondary-text">{emptyMessage}</div>
       ) : (
-        <>
-          <div className="mx-auto aspect-square w-full max-w-90">
+        <div className="my-auto">
+          <div className="mx-auto aspect-square w-full max-w-60">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <ChartTooltip
@@ -278,7 +278,7 @@ export function CategoryPieCard({
               </div>
             ))}
           </div>
-        </>
+        </div>
       )}
     </div>
   )

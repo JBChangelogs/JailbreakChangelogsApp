@@ -9,6 +9,7 @@ import { SectionHeader } from '@renderer/components/tracker/SidebarParts'
 import { userDisplay, userHandle, VerifiedIcon } from '@renderer/lib/dupeDisplay'
 import { copyKey, formatCompact, relativeTime, toSeconds } from '@renderer/lib/inventoryApi'
 import { cn } from '@renderer/lib/utils'
+import { scanButtonLabel } from './InventoryProfile'
 import { useInventory, type InventoryTab } from './InventoryContext'
 
 const NAV: { value: InventoryTab; label: string; icon: (props: { className?: string }) => React.JSX.Element }[] = [
@@ -129,9 +130,27 @@ export function InventorySidebar(): React.JSX.Element {
       {data && (
         <div className="shrink-0 border-t border-border-primary p-2">
           {isOwn ? (
-            <Button size="sm" className="w-full" disabled={busy} variant={scan.status === 'completed' ? 'success' : 'default'} onClick={startScan}>
-              {busy ? 'Scanning...' : scan.status === 'completed' ? 'Scan Complete' : scan.status === 'error' ? 'Retry Scan' : 'Scan Inventory'}
-            </Button>
+            <>
+              <Button size="sm" className="w-full" disabled={busy} variant={scan.status === 'completed' ? 'success' : 'default'} onClick={startScan}>
+                {scan.status === 'connecting'
+                  ? 'Connecting...'
+                  : scan.status === 'scanning'
+                    ? scan.progress !== undefined
+                      ? `Scanning... ${scan.progress}%`
+                      : scanButtonLabel(scan)
+                    : scan.status === 'completed'
+                      ? 'Scan Complete'
+                      : scan.status === 'error'
+                        ? 'Retry Scan'
+                        : 'Scan Inventory'}
+              </Button>
+              {scan.status === 'scanning' && scan.progress !== undefined && (
+                <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-quaternary-bg">
+                  <div className="h-full rounded-full bg-button-info transition-all duration-300" style={{ width: `${scan.progress}%` }} />
+                </div>
+              )}
+              {scan.status === 'error' && scan.error && <p className="mt-2 px-1 text-[11px] break-words text-button-danger">{scan.error}</p>}
+            </>
           ) : null}
           <p className={cn('px-1 text-[11px] text-tertiary-text', isOwn && 'mt-2')}>Last scanned {relativeTime(toSeconds(data.updated_at))}</p>
         </div>

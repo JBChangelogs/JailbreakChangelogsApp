@@ -82,7 +82,7 @@ function Spinner(): React.JSX.Element {
   return <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
 }
 
-function scanButtonLabel(scan: ScanState): string {
+export function scanButtonLabel(scan: ScanState): string {
   if (scan.phase === 'queued' && scan.queuePosition !== undefined) return `Processing... (#${scan.queuePosition.toLocaleString()} in queue)`
   if (scan.phase === 'bot_joined') return 'Scanning...'
   if (scan.phase === 'retrying') return 'Retrying...'
@@ -114,12 +114,10 @@ function useQueue(userId: string): {
   return { ...state, refresh }
 }
 
-function ProfileSection({ queue }: { queue: ReturnType<typeof useQueue> }): React.JSX.Element {
-  const { data, profiles, discord, isOwn, ownRobloxId, scan, startScan, search } = useInventory()
+function ProfileSection(): React.JSX.Element {
+  const { data, profiles, discord, isOwn, ownRobloxId, search } = useInventory()
   const userId = data!.user_id
   const profile = profiles[userId]
-  const busy = scan.status === 'scanning' || scan.status === 'connecting'
-
   return (
     <div className="mb-6 flex flex-col gap-4 rounded-lg border border-border-card bg-tertiary-bg p-4 @4xl:flex-row @4xl:items-start @4xl:justify-between">
       <div className="flex min-w-0 items-center gap-4">
@@ -161,83 +159,7 @@ function ProfileSection({ queue }: { queue: ReturnType<typeof useQueue> }): Reac
         </div>
       </div>
 
-      {isOwn ? (
-        <div className="space-y-3 @4xl:w-80 @4xl:shrink-0">
-          <div className="flex flex-col gap-3 @4xl:flex-row @4xl:justify-end">
-            <Button onClick={startScan} disabled={busy} variant={scan.status === 'completed' ? 'success' : 'default'} className="gap-2">
-              {scan.status === 'connecting' ? (
-                <>
-                  <Spinner />
-                  Connecting...
-                </>
-              ) : scan.status === 'scanning' ? (
-                <>
-                  <Spinner />
-                  {scanButtonLabel(scan)}
-                </>
-              ) : scan.status === 'completed' ? (
-                <>
-                  <ThemeIcon icon="heroicons:check-circle" className="h-4 w-4" />
-                  Scan Complete
-                </>
-              ) : scan.status === 'error' ? (
-                <>
-                  <ThemeIcon icon="heroicons:exclamation-circle" className="h-4 w-4" />
-                  Retry Scan
-                </>
-              ) : (
-                <>
-                  <ThemeIcon icon="heroicons:check-circle" className="h-4 w-4" />
-                  Scan Inventory
-                </>
-              )}
-            </Button>
-          </div>
-          {scan.progress !== undefined && scan.status === 'scanning' && (
-            <div className="mt-2">
-              <div className="mb-1 flex justify-between text-xs text-secondary-text">
-                <span>Progress</span>
-                <span>{scan.progress}%</span>
-              </div>
-              <div className="h-2 w-full rounded-full bg-quaternary-bg">
-                <div className="h-2 rounded-full bg-button-info transition-all duration-300" style={{ width: `${scan.progress}%` }} />
-              </div>
-            </div>
-          )}
-          {(scan.status === 'completed' || scan.status === 'error') &&
-            (scan.status === 'error' && scan.error ? (
-              <div className="mt-2 flex w-full items-start justify-center gap-1.5 text-center">
-                <ThemeIcon icon="heroicons:exclamation-triangle" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-button-danger" />
-                <p className="min-w-0 flex-1 text-xs break-words text-button-danger">
-                  <span className="font-medium">{scan.error}</span>
-                </p>
-              </div>
-            ) : (
-              <div className="mt-2 flex w-full flex-wrap items-center justify-center gap-2">
-                <p className="min-w-0 flex-1 text-xs break-words text-secondary-text">
-                  {queue.loading ? (
-                    'Checking queue position...'
-                  ) : queue.queue ? (
-                    <span className="font-medium text-primary-text">Queue Position: #{queue.queue.position.toLocaleString()}</span>
-                  ) : scan.queuePosition !== undefined ? (
-                    <span className="font-medium text-primary-text">Queue Position: #{scan.queuePosition.toLocaleString()}</span>
-                  ) : (
-                    'Not in scan queue'
-                  )}
-                </p>
-                <button
-                  type="button"
-                  onClick={queue.refresh}
-                  disabled={queue.loading}
-                  className="inline-flex items-center gap-1 rounded px-1 py-0.5 text-xs font-medium text-link hover:underline disabled:opacity-50"
-                >
-                  {queue.loading ? <Spinner /> : <ThemeIcon icon="material-symbols:refresh" className="h-4 w-4" />}
-                  Check queue position
-                </button>
-              </div>
-            ))}
-        </div>
-      ) : (
+      {isOwn ? null : (
         <div className="@4xl:max-w-sm @4xl:shrink-0">
           <div className="flex items-start gap-3">
             <ThemeIcon icon="heroicons:information-circle" className="mt-0.5 h-5 w-5 shrink-0 text-link" />
@@ -626,7 +548,7 @@ export function UserInformation(): React.JSX.Element {
   return (
     <div className="rounded-lg border border-border-card bg-secondary-bg p-4 @lg:p-6">
       <h2 className="mb-4 text-xl font-semibold text-primary-text">User Information</h2>
-      <ProfileSection queue={queue} />
+      <ProfileSection />
       <StatsSection queue={queue} />
     </div>
   )

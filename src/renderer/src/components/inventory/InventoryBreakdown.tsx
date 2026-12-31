@@ -1,16 +1,15 @@
 import { useMemo, useRef, useState } from 'react'
-import { Tabs } from '@renderer/components/ui/tabs'
+import { Switch } from '@renderer/components/ui/switch'
 import { getCategoryColor } from '@renderer/lib/categoryIcons'
 import { useTabState } from '@renderer/contexts/TabsContext'
 import { dupedValue as snapshotDupedValue } from '@renderer/lib/inventoryApi'
 import { parseCashValue } from '@renderer/lib/itemValueUtils'
+import { cn } from '@renderer/lib/utils'
 import {
   CategoryDot,
   CategoryPieCard,
-  CategoryProgressBar,
   InfoTip,
   SearchableList,
-  TipHeader,
   TipRow,
   byTypeThenName,
   formatCount,
@@ -127,118 +126,101 @@ function useBreakdownStats(countLowerLevels: boolean) {
       overall: { total, owned: ownedTotal, missingCount: total - ownedTotal, percentage: total ? (ownedTotal / total) * 100 : 0 },
       og: { total, ogOwned: ogTotal, ogMissing: total - ogTotal, percentage: total ? (ogTotal / total) * 100 : 0 },
       missing,
-      ogMissing,
-      totalItems: (latest?.inventory_count ?? 0) + (latest?.duplicates_count ?? 0)
+      ogMissing
     }
   }, [inventory, latest, items, countLowerLevels])
 }
 
-function OverviewCard({ label, value, tip }: { label: string; value: string; tip?: string }): React.JSX.Element {
-  return (
-    <div className="rounded-lg border border-border-card bg-tertiary-bg p-4 text-center">
-      <div className="mb-1 flex items-center justify-center gap-1.5 text-secondary-text">
-        {label}
-        {tip && <InfoTip>{tip}</InfoTip>}
-      </div>
-      <div className="text-xl font-bold text-primary-text">{value}</div>
-    </div>
-  )
-}
-
-function SummaryCards({ cards }: { cards: { label: string; value: string }[] }): React.JSX.Element {
-  return (
-    <div className="grid grid-cols-1 gap-3 @lg:grid-cols-3">
-      {cards.map((card) => (
-        <div key={card.label} className="rounded-lg border border-border-card bg-tertiary-bg p-3 text-center">
-          <div className="mb-1 text-sm text-secondary-text">{card.label}</div>
-          <div className="font-mono text-xl font-bold text-primary-text tabular-nums">{card.value}</div>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function TypeRows({ rows }: { rows: { type: string; sub?: string; top: string; bottom: string; bottomClass?: string }[] }): React.JSX.Element {
-  return (
-    <div className="grid grid-cols-1 gap-x-6 @2xl:grid-cols-2">
-      {rows.map((row, index) => (
-        <div
-          key={row.type}
-          className={`flex items-center justify-between gap-3 py-3 ${index === 0 ? '' : index === 1 ? 'border-t border-border-card/60 @2xl:border-t-0' : 'border-t border-border-card/60'}`}
-        >
-          <div className="flex items-center gap-2">
-            <CategoryDot type={row.type} />
-            <div>
-              <span className="block font-medium text-primary-text">{row.type}</span>
-              {row.sub && <span className="block text-sm text-secondary-text">{row.sub}</span>}
-            </div>
-          </div>
-          <div className="flex flex-col items-end">
-            <span className="text-sm font-semibold text-primary-text">{row.top}</span>
-            <span className={row.bottomClass ?? 'font-mono text-sm font-semibold text-primary-text tabular-nums'}>{row.bottom}</span>
-          </div>
-        </div>
-      ))}
-    </div>
-  )
-}
+type BreakdownView = 'collection' | 'og' | 'value' | 'duped'
 
 const fraction = (a: number, b: number): string => `${formatCount(a)}/${formatCount(b)}`
 
-function ValueBreakdown({
-  title,
-  pieTitle,
-  description,
-  sorted,
-  values
-}: {
-  title: string
-  pieTitle: string
-  description: string
-  sorted: [string, number][]
-  values: Record<string, number>
-}): React.JSX.Element {
+function ViewSwitch({ value, options, onChange }: { value: BreakdownView; options: { value: BreakdownView; label: string }[]; onChange: (value: BreakdownView) => void }): React.JSX.Element {
+  return (
+    <div role="tablist" aria-label="Breakdown view" className="flex max-w-full gap-1 overflow-x-auto rounded-xl border border-border-card bg-tertiary-bg p-1">
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          role="tab"
+          aria-selected={option.value === value}
+          onClick={() => onChange(option.value)}
+          className={cn(
+            'h-8 shrink-0 cursor-pointer rounded-lg px-3 text-sm font-medium whitespace-nowrap transition-colors',
+            option.value === value ? 'bg-button-info text-form-button-text' : 'text-secondary-text hover:bg-quaternary-bg hover:text-primary-text'
+          )}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function Headline({ stats }: { stats: { label: string; value: string; strong?: boolean }[] }): React.JSX.Element {
+  return (
+    <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
+      {stats.map((stat) => (
+        <div key={stat.label} className="min-w-0">
+          <div className="text-xs font-medium text-secondary-text">{stat.label}</div>
+          <div className={cn('font-bold text-primary-text tabular-nums', stat.strong ? 'text-3xl' : 'text-xl')}>{stat.value}</div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+interface CategoryRow {
+  type: string
+  fill: number
+  primary: string
+  secondary: string
+  note?: string
+}
+
+function CategoryRows({ rows }: { rows: CategoryRow[] }): React.JSX.Element {
+  return (
+    <div className="grid grid-cols-1 gap-x-8 gap-y-1 @2xl:grid-cols-2">
+      {rows.map((row) => (
+        <div key={row.type} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 rounded-lg px-2 py-2 transition-colors hover:bg-tertiary-bg">
+          <div className="flex min-w-0 items-center gap-2">
+            <CategoryDot type={row.type} />
+            <span className="truncate text-sm font-medium text-primary-text">{row.type}</span>
+            {row.note && <InfoTip className="h-3.5 w-3.5">{row.note}</InfoTip>}
+          </div>
+          <div className="flex items-baseline gap-2 text-right tabular-nums">
+            <span className="text-sm font-semibold text-primary-text">{row.primary}</span>
+            <span className="w-14 text-xs text-secondary-text">{row.secondary}</span>
+          </div>
+          <div className="col-span-2 h-1.5 overflow-hidden rounded-full bg-quaternary-bg">
+            <div className="h-full rounded-full" style={{ width: `${Math.min(100, Math.max(row.fill, row.fill > 0 ? 1.5 : 0))}%`, backgroundColor: getCategoryColor(row.type) }} />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function Panel({ children, chart }: { children: React.ReactNode; chart?: React.ReactNode }): React.JSX.Element {
+  const panel = <div className="min-w-0 space-y-5 rounded-xl border border-border-card bg-tertiary-bg/40 p-4 @xl:p-5">{children}</div>
+  if (!chart) return panel
+  return (
+    <div className="grid grid-cols-1 gap-5 @5xl:grid-cols-[minmax(0,1fr)_17rem]">
+      {panel}
+      {chart}
+    </div>
+  )
+}
+
+function ValuePanel({ total, totalLabel, chartTitle, sorted, values }: { total: number; totalLabel: string; chartTitle: string; sorted: [string, number][]; values: Record<string, number> }): React.JSX.Element {
+  if (!sorted.length) return <p className="py-10 text-center text-secondary-text">No breakdown available for this inventory.</p>
+  const top = sorted[0]
   const data: PieEntry[] = sorted.map(([category, percentage]) => ({ category, value: percentage, amount: values[category] ?? 0, fill: getCategoryColor(category) }))
   return (
-    <div className="grid grid-cols-1 gap-6 border-t border-border-card/60 pt-8 @5xl:grid-cols-12">
-      <div className="space-y-4 @5xl:col-span-8">
-        <div>
-          <h4 className="text-lg font-semibold text-primary-text">{title}</h4>
-          <p className="mt-1 leading-relaxed text-secondary-text">{description}</p>
-        </div>
-        {sorted.length > 0 ? (
-          <>
-            <CategoryProgressBar
-              emptyMessage="No breakdown available for this inventory"
-              entries={sorted.map(([category, percentage]) => ({
-                key: category,
-                widthPercent: percentage,
-                color: getCategoryColor(category),
-                tooltip: (
-                  <div className="grid min-w-40 gap-1.5 text-sm">
-                    <TipHeader type={category} />
-                    <TipRow label="Percentage" value={`${formatPercentage(percentage)}%`} />
-                    <TipRow label="Value" value={usd(values[category] ?? 0)} />
-                  </div>
-                )
-              }))}
-            />
-            <TypeRows
-              rows={sorted.map(([category, percentage]) => ({
-                type: category,
-                top: `${formatPercentage(percentage)}%`,
-                bottom: usd(values[category] ?? 0),
-                bottomClass: 'text-lg font-semibold text-primary-text'
-              }))}
-            />
-          </>
-        ) : (
-          <p className="py-8 text-center text-secondary-text">No breakdown available for this inventory</p>
-        )}
-      </div>
-      <div className="@5xl:col-span-4">
+    <Panel
+      chart={
         <CategoryPieCard
-          title={pieTitle}
+          title={chartTitle}
           data={data}
           rows={(entry) => (
             <>
@@ -247,15 +229,31 @@ function ValueBreakdown({
             </>
           )}
         />
-      </div>
-    </div>
+      }
+    >
+      <Headline
+        stats={[
+          { label: totalLabel, value: usd(total), strong: true },
+          { label: 'Categories', value: formatCount(sorted.length) },
+          { label: 'Largest', value: `${top[0]} · ${formatPercentage(top[1])}%` }
+        ]}
+      />
+      <CategoryRows
+        rows={sorted.map(([category, percentage]) => ({
+          type: category,
+          fill: percentage,
+          primary: usd(values[category] ?? 0),
+          secondary: `${formatPercentage(percentage)}%`
+        }))}
+      />
+    </Panel>
   )
 }
 
 export function InventoryBreakdown(): React.JSX.Element {
   const [countLowerLevels, setCountLowerLevels] = useTabState<boolean>('inventory.hyperchromeLowerLevels', true)
+  const [view, setView] = useTabState<BreakdownView>('inventory.breakdownView', 'collection')
   const stats = useBreakdownStats(countLowerLevels)
-  const [tab, setTab] = useState<'collection' | 'og-owned'>('collection')
   const [unverifiableOpen, setUnverifiableOpen] = useState(false)
   const unverifiableRef = useRef<HTMLDivElement>(null)
 
@@ -267,107 +265,57 @@ export function InventoryBreakdown(): React.JSX.Element {
     )
   }
 
+  const hasDuped = stats.duplicatesValue != null && stats.sortedDuplicates.length > 0
+  const options: { value: BreakdownView; label: string }[] = [
+    { value: 'collection', label: 'Collection' },
+    { value: 'og', label: 'OG owned' },
+    { value: 'value', label: 'Value' },
+    ...(hasDuped ? [{ value: 'duped' as const, label: 'Duped value' }] : [])
+  ]
+  const current = options.some((option) => option.value === view) ? view : 'collection'
+  const { overall, og, typeProgress } = stats
+
   const viewUnverifiable = (): void => {
-    setTab('collection')
+    setView('collection')
     setUnverifiableOpen(true)
     requestAnimationFrame(() => unverifiableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
   }
   const unverifiableHelper =
     stats.unverifiable.length > 0 ? (
       <>
-        Unverifiable: <span className="font-mono font-semibold text-primary-text tabular-nums">{formatCount(stats.unverifiable.length)}</span> assumed owned. Hidden
-        from missing list.
-        <button type="button" onClick={viewUnverifiable} className="ml-2 text-link underline underline-offset-2 hover:text-link-hover">
-          View list
+        {formatCount(stats.unverifiable.length)} unverifiable items are assumed owned and hidden from this list.
+        <button type="button" onClick={viewUnverifiable} className="ml-1.5 cursor-pointer text-link hover:underline">
+          View them
         </button>
       </>
     ) : undefined
-  const { overall, og, typeProgress } = stats
 
   return (
-    <div className="space-y-10">
-      <div>
-        <h4 className="mb-3 text-lg font-semibold text-primary-text">Overview</h4>
-        <div className="grid grid-cols-1 gap-3 @lg:grid-cols-2 @4xl:grid-cols-4">
-          <OverviewCard label="Total Items" value={formatCount(stats.totalItems)} />
-          <OverviewCard label="Total Networth" value={usd(stats.latest.networth ?? 0)} tip="Includes total cash value of all items, including duped items' cash value." />
-          <OverviewCard
-            label="Inventory Value"
-            value={usd(stats.latest.inventory_value ?? 0)}
-            tip="Only counts clean items' cash value. Does not include cash value of duped items."
-          />
-          <OverviewCard label="Cash" value={usd(stats.latest.money ?? 0)} />
-        </div>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <ViewSwitch value={current} options={options} onChange={setView} />
+        {current === 'collection' && overall.total > 0 && (
+          <label className="flex cursor-pointer items-center gap-2.5 text-sm text-secondary-text">
+            <Switch checked={countLowerLevels} onCheckedChange={setCountLowerLevels} aria-label="Count lower Hyperchrome levels" />
+            <span className="text-primary-text">Count lower Hyperchrome levels</span>
+            <InfoTip>
+              {countLowerLevels
+                ? `Your highest level of each Hyperchrome color also counts its lower levels.${stats.credited > 0 ? ` ${formatCount(stats.credited)} lower ${stats.credited === 1 ? 'level is' : 'levels are'} counted.` : ''}`
+                : 'Each Hyperchrome level only counts if it is in this inventory.'}
+            </InfoTip>
+          </label>
+        )}
       </div>
 
-      <div>
-        <Tabs
-          value={tab}
-          onChange={setTab}
-          options={[
-            { value: 'collection', label: 'Collection Progress' },
-            { value: 'og-owned', label: 'OG Owned' }
-          ]}
-        />
-        <div className="mt-6">
-          {tab === 'collection' ? (
-            <div className="grid grid-cols-1 gap-6 @5xl:grid-cols-12">
-              <div className="space-y-4 @5xl:col-span-8">
-                <div>
-                  <div className="mb-1 flex flex-col gap-2 @lg:flex-row @lg:items-center @lg:justify-between">
-                    <h4 className="text-lg font-semibold text-primary-text">Collection Progress</h4>
-                    <span className="leading-relaxed text-secondary-text">Hyperchromes: {countLowerLevels ? 'lower levels count' : 'count owned levels only'}</span>
-                  </div>
-                  <p className="mb-1 leading-relaxed text-secondary-text">Completion counts unique items using the Hyperchrome mode selected below.</p>
-                  {stats.unobtainable.length > 0 && (
-                    <p className="mb-1 leading-relaxed text-secondary-text">{formatCount(stats.unobtainable.length)} unobtainable / legacy items excluded from completion.</p>
-                  )}
-                </div>
-                {overall.total === 0 ? (
-                  <p className="py-6 text-center text-secondary-text">No items found.</p>
-                ) : (
-                  <>
-                    {unverifiableHelper && <div className="leading-relaxed text-secondary-text">{unverifiableHelper}</div>}
-                    <CategoryProgressBar
-                      emptyMessage="No items"
-                      entries={typeProgress
-                        .filter((entry) => entry.total > 0)
-                        .map((entry) => ({
-                          key: entry.type,
-                          widthPercent: overall.owned > 0 ? (entry.owned / overall.owned) * 100 : 0,
-                          color: getCategoryColor(entry.type),
-                          tooltip: (
-                            <div className="grid min-w-48 gap-1.5 text-sm">
-                              <TipHeader type={entry.type} />
-                              <TipRow label="Collected" value={fraction(entry.owned, entry.total)} />
-                              <TipRow label="Missing" value={fraction(entry.missingCount, entry.total)} />
-                              <TipRow label="Completion" value={`${formatPercentage(entry.percentage)}%`} />
-                            </div>
-                          )
-                        }))}
-                    />
-                    <SummaryCards
-                      cards={[
-                        { label: 'Unique Collected', value: fraction(overall.owned, overall.total) },
-                        { label: 'Unique Missing', value: fraction(overall.missingCount, overall.total) },
-                        { label: 'Completion', value: `${formatPercentage(overall.percentage)}%` }
-                      ]}
-                    />
-                    <TypeRows
-                      rows={typeProgress.map((entry) => ({
-                        type: entry.type,
-                        sub: entry.type.toLowerCase() === 'hyperchrome' ? (countLowerLevels ? 'Lower levels included' : 'Owned levels only') : undefined,
-                        top: `${formatPercentage(entry.percentage)}%`,
-                        bottom: fraction(entry.owned, entry.total)
-                      }))}
-                    />
-                  </>
-                )}
-              </div>
-              <div className="@5xl:col-span-4">
+      {current === 'collection' &&
+        (overall.total === 0 ? (
+          <p className="py-10 text-center text-secondary-text">No items found.</p>
+        ) : (
+          <>
+            <Panel
+              chart={
                 <CategoryPieCard
-                  title="Collected Items by Category"
-                  description="Slices represent unique collected items per category."
+                  title="Collected items by category"
                   isEmpty={overall.owned === 0}
                   emptyMessage="No collected items."
                   data={typeProgress
@@ -375,194 +323,124 @@ export function InventoryBreakdown(): React.JSX.Element {
                     .map((entry) => ({ category: entry.type, value: entry.owned, total: entry.total, missingCount: entry.missingCount, percentage: entry.percentage, fill: getCategoryColor(entry.type) }))}
                   rows={(entry) => (
                     <>
-                      <TipRow label="Missing" value={fraction(Number(entry.missingCount), Number(entry.total))} />
                       <TipRow label="Collected" value={fraction(entry.value, Number(entry.total))} />
+                      <TipRow label="Missing" value={fraction(Number(entry.missingCount), Number(entry.total))} />
                       <TipRow label="Completion" value={`${formatPercentage(Number(entry.percentage))}%`} />
                     </>
                   )}
                 />
+              }
+            >
+              <Headline
+                stats={[
+                  { label: 'Completion', value: `${formatPercentage(overall.percentage)}%`, strong: true },
+                  { label: 'Collected', value: fraction(overall.owned, overall.total) },
+                  { label: 'Missing', value: formatCount(overall.missingCount) }
+                ]}
+              />
+              <div className="h-3 overflow-hidden rounded-full bg-quaternary-bg">
+                <div className="h-full rounded-full bg-button-info" style={{ width: `${overall.percentage}%` }} />
               </div>
-              {overall.total > 0 && (
-                <div className="space-y-4 @5xl:col-span-12">
-                  <fieldset>
-                    <legend className="mb-2 text-lg font-semibold text-primary-text">Hyperchrome collection mode</legend>
-                    <p className="mb-3 leading-relaxed text-secondary-text">
-                      This updates the missing-items list and your collection completion percentage. OG ownership is unchanged.
-                    </p>
-                    <div className="grid gap-3 @lg:grid-cols-2">
-                      {[
-                        {
-                          value: true,
-                          title: 'Count lower levels',
-                          text: 'For each color, your highest level counts its lower levels too. Higher levels remain missing.'
-                        },
-                        {
-                          value: false,
-                          title: 'Count owned levels only',
-                          text: "Each Hyperchrome level counts separately. Owning a higher level doesn't count its lower levels."
-                        }
-                      ].map((option) => (
-                        <label key={option.title} className="flex cursor-pointer items-start gap-2">
-                          <input
-                            type="radio"
-                            name="hyperchrome-mode"
-                            checked={countLowerLevels === option.value}
-                            onChange={() => setCountLowerLevels(option.value)}
-                            className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-button-info)]"
-                          />
-                          <span>
-                            <span className="block font-medium text-primary-text">{option.title}</span>
-                            <span className="block leading-relaxed text-secondary-text">{option.text}</span>
-                          </span>
-                        </label>
-                      ))}
-                    </div>
-                    <div role="status" className="mt-4 space-y-1">
-                      <p className="font-semibold text-primary-text">
-                        {fraction(overall.owned, overall.total)} collected · {formatCount(overall.missingCount)} missing · {formatPercentage(overall.percentage)}% complete
-                      </p>
-                      <p className="leading-relaxed text-secondary-text">
-                        {countLowerLevels
-                          ? stats.credited > 0
-                            ? `${formatCount(stats.credited)} lower Hyperchrome ${stats.credited === 1 ? 'level' : 'levels'} counted toward completion.`
-                            : 'No additional lower Hyperchrome levels to count for this inventory.'
-                          : 'Only Hyperchrome levels currently in your inventory count toward completion.'}
-                      </p>
-                    </div>
-                  </fieldset>
-                  <SearchableList
-                    title="Trackable Missing Items"
-                    items={stats.missing}
-                    searchPlaceholder="Search missing items..."
-                    emptyMessage="You have every item in this filter."
-                    noResultsMessage="No missing items match your search."
-                  />
-                  {stats.unverifiable.length > 0 && (
-                    <SearchableList
-                      title="Unverifiable Items"
-                      collapsible
-                      open={unverifiableOpen}
-                      onOpenChange={setUnverifiableOpen}
-                      sectionRef={unverifiableRef}
-                      description="Inventory scans can’t confirm these items."
-                      items={stats.unverifiable}
-                      searchPlaceholder="Search unverifiable items..."
-                      emptyMessage="No unverifiable items found."
-                      noResultsMessage="No unverifiable items match your search."
-                    />
-                  )}
-                </div>
-              )}
+              <CategoryRows
+                rows={typeProgress.map((entry) => ({
+                  type: entry.type,
+                  fill: entry.percentage,
+                  primary: fraction(entry.owned, entry.total),
+                  secondary: `${formatPercentage(entry.percentage)}%`,
+                  note: entry.type.toLowerCase() === 'hyperchrome' ? (countLowerLevels ? 'Lower levels included' : 'Owned levels only') : undefined
+                }))}
+              />
               {stats.unobtainable.length > 0 && (
-                <div className="@5xl:col-span-12">
-                  <SearchableList
-                    title="Unobtainable / Legacy Items"
-                    collapsible
-                    description="These items can no longer be earned or traded. They don’t count toward completion, even if owned."
-                    items={stats.unobtainable}
-                    searchPlaceholder="Search legacy items..."
-                    emptyMessage="No legacy items found."
-                    noResultsMessage="No legacy items match your search."
-                  />
-                </div>
+                <p className="text-xs text-secondary-text">{formatCount(stats.unobtainable.length)} unobtainable or legacy items don&apos;t count toward completion.</p>
               )}
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-6 @5xl:grid-cols-12">
-              <div className="space-y-4 @5xl:col-span-8">
-                <div>
-                  <h4 className="text-lg font-semibold text-primary-text">OG Owned</h4>
-                  <p className="mt-1 leading-relaxed text-secondary-text">Items currently in this inventory where this player is recorded as the original owner.</p>
-                </div>
-                <CategoryProgressBar
-                  emptyMessage="No items owned"
-                  entries={
-                    og.ogOwned > 0
-                      ? typeProgress
-                          .filter((entry) => entry.ogOwned > 0)
-                          .map((entry) => ({
-                            key: entry.type,
-                            widthPercent: (entry.ogOwned / og.ogOwned) * 100,
-                            color: getCategoryColor(entry.type),
-                            tooltip: (
-                              <div className="grid min-w-48 gap-1.5 text-sm">
-                                <TipHeader type={entry.type} />
-                                <TipRow label="OG Owned" value={fraction(entry.ogOwned, entry.total)} />
-                                <TipRow label="Completion" value={`${formatPercentage(entry.total ? (entry.ogOwned / entry.total) * 100 : 0)}%`} />
-                              </div>
-                            )
-                          }))
-                      : []
-                  }
-                />
-                <SummaryCards
-                  cards={[
-                    { label: 'OG Owned', value: fraction(og.ogOwned, og.total) },
-                    { label: 'OG Missing', value: fraction(og.ogMissing, og.total) },
-                    { label: 'Completion', value: `${formatPercentage(og.percentage)}%` }
-                  ]}
-                />
-                <TypeRows
-                  rows={typeProgress.map((entry) => ({
-                    type: entry.type,
-                    top: `${formatPercentage(entry.total ? (entry.ogOwned / entry.total) * 100 : 0)}%`,
-                    bottom: fraction(entry.ogOwned, entry.total)
-                  }))}
-                />
-              </div>
-              <div className="@5xl:col-span-4">
-                <CategoryPieCard
-                  title="OG Items by Category"
-                  isEmpty={og.ogOwned === 0}
-                  emptyMessage="No OG owned items."
-                  data={typeProgress
-                    .filter((entry) => entry.ogOwned > 0)
-                    .map((entry) => ({
-                      category: entry.type,
-                      value: entry.ogOwned,
-                      total: entry.total,
-                      percentage: entry.total ? (entry.ogOwned / entry.total) * 100 : 0,
-                      fill: getCategoryColor(entry.type)
-                    }))}
-                  rows={(entry) => (
-                    <>
-                      <TipRow label="OG Owned" value={fraction(entry.value, Number(entry.total))} />
-                      <TipRow label="Completion" value={`${formatPercentage(Number(entry.percentage))}%`} />
-                    </>
-                  )}
-                />
-              </div>
-              <div className="@5xl:col-span-12">
-                <SearchableList
-                  title="Trackable Missing OG Items"
-                  items={stats.ogMissing}
-                  searchPlaceholder="Search missing OG items..."
-                  emptyMessage="This player is the original owner of every item in Jailbreak."
-                  noResultsMessage="No items match your search."
-                  helper={unverifiableHelper}
-                />
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
+            </Panel>
+            <SearchableList
+              title="Missing Items"
+              items={stats.missing}
+              searchPlaceholder="Search missing items..."
+              emptyMessage="You have every item in this filter."
+              noResultsMessage="No missing items match your search."
+              helper={unverifiableHelper}
+            />
+            {stats.unverifiable.length > 0 && (
+              <SearchableList
+                title="Unverifiable Items"
+                collapsible
+                open={unverifiableOpen}
+                onOpenChange={setUnverifiableOpen}
+                sectionRef={unverifiableRef}
+                description="Inventory scans can’t confirm these items."
+                items={stats.unverifiable}
+                searchPlaceholder="Search unverifiable items..."
+                emptyMessage="No unverifiable items found."
+                noResultsMessage="No unverifiable items match your search."
+              />
+            )}
+            {stats.unobtainable.length > 0 && (
+              <SearchableList
+                title="Unobtainable / Legacy Items"
+                collapsible
+                description="These items can no longer be earned or traded. They don’t count toward completion, even if owned."
+                items={stats.unobtainable}
+                searchPlaceholder="Search legacy items..."
+                emptyMessage="No legacy items found."
+                noResultsMessage="No legacy items match your search."
+              />
+            )}
+          </>
+        ))}
 
-      <ValueBreakdown
-        title="Inventory Breakdown"
-        pieTitle="Inventory Value by Category"
-        description="Clean item value by category."
-        sorted={stats.sortedCategories}
-        values={stats.categoryValues}
-      />
-      {stats.duplicatesValue != null && stats.sortedDuplicates.length > 0 && (
-        <ValueBreakdown
-          title="Duplicate Inventory Breakdown"
-          pieTitle="Duped Value by Category"
-          description="Duped item value by category."
-          sorted={stats.sortedDuplicates}
-          values={stats.duplicateValues}
-        />
+      {current === 'og' && (
+        <>
+          <Panel
+            chart={
+              <CategoryPieCard
+                title="OG items by category"
+                isEmpty={og.ogOwned === 0}
+                emptyMessage="No OG owned items."
+                data={typeProgress
+                  .filter((entry) => entry.ogOwned > 0)
+                  .map((entry) => ({ category: entry.type, value: entry.ogOwned, total: entry.total, percentage: entry.total ? (entry.ogOwned / entry.total) * 100 : 0, fill: getCategoryColor(entry.type) }))}
+                rows={(entry) => (
+                  <>
+                    <TipRow label="OG owned" value={fraction(entry.value, Number(entry.total))} />
+                    <TipRow label="Completion" value={`${formatPercentage(Number(entry.percentage))}%`} />
+                  </>
+                )}
+              />
+            }
+          >
+            <Headline
+              stats={[
+                { label: 'OG completion', value: `${formatPercentage(og.percentage)}%`, strong: true },
+                { label: 'OG owned', value: fraction(og.ogOwned, og.total) },
+                { label: 'Not OG', value: formatCount(og.ogMissing) }
+              ]}
+            />
+            <div className="h-3 overflow-hidden rounded-full bg-quaternary-bg">
+              <div className="h-full rounded-full bg-button-info" style={{ width: `${og.percentage}%` }} />
+            </div>
+            <CategoryRows
+              rows={typeProgress.map((entry) => {
+                const percentage = entry.total ? (entry.ogOwned / entry.total) * 100 : 0
+                return { type: entry.type, fill: percentage, primary: fraction(entry.ogOwned, entry.total), secondary: `${formatPercentage(percentage)}%` }
+              })}
+            />
+            <p className="text-xs text-secondary-text">Items in this inventory where this player is recorded as the original owner.</p>
+          </Panel>
+          <SearchableList
+            title="Missing OG Items"
+            items={stats.ogMissing}
+            searchPlaceholder="Search missing OG items..."
+            emptyMessage="This player is the original owner of every item in Jailbreak."
+            noResultsMessage="No items match your search."
+            helper={unverifiableHelper}
+          />
+        </>
       )}
+
+      {current === 'value' && <ValuePanel total={stats.latest.inventory_value ?? 0} totalLabel="Clean inventory value" chartTitle="Value by category" sorted={stats.sortedCategories} values={stats.categoryValues} />}
+      {current === 'duped' && <ValuePanel total={stats.duplicatesValue ?? 0} totalLabel="Duped value" chartTitle="Duped value by category" sorted={stats.sortedDuplicates} values={stats.duplicateValues} />}
     </div>
   )
 }

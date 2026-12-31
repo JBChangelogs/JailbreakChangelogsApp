@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Button } from '@renderer/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
 import { useRelativeTime } from '@renderer/hooks/useRelativeTime'
+import { usePaneActive } from '@renderer/hooks/usePaneActive'
 import { useRobberyTracker } from '@renderer/contexts/RobberyTrackerContext'
 import { InlineTeamPlayers } from '@renderer/components/robbery/InlineTeamPlayers'
 import { ServerRoster } from '@renderer/components/tracker/ServerRoster'
@@ -169,13 +170,14 @@ export function RobberyCard({
   const imageUrl = robberyImageUrl(robbery.marker_name)
   const jobId = robbery.server?.job_id || robbery.job_id
   const relativeTime = useRelativeTime(robbery.timestamp)
+  const active = usePaneActive()
   const alreadyJoined = jobId ? isJoined(jobId) : false
 
   const regionId = robbery.region_id || jobId
   const regionData = robbery.region_data ?? (regionId ? getRegionData(regionId) : undefined)
 
   useEffect(() => {
-    if (robbery.marker_name !== 'CargoPlane' || !robbery.metadata?.plane_time) return undefined
+    if (!active || robbery.marker_name !== 'CargoPlane' || !robbery.metadata?.plane_time) return undefined
     const planeTime = robbery.metadata.plane_time
 
     const update = (): void => {
@@ -190,10 +192,10 @@ export function RobberyCard({
     update()
     const interval = setInterval(update, 1000)
     return () => clearInterval(interval)
-  }, [robbery.marker_name, robbery.metadata])
+  }, [active, robbery.marker_name, robbery.metadata])
 
   useEffect(() => {
-    if (robbery.marker_name !== 'Casino' || robbery.status !== 2 || !robbery.metadata?.casino_time) return undefined
+    if (!active || robbery.marker_name !== 'Casino' || robbery.status !== 2 || !robbery.metadata?.casino_time) return undefined
     const casinoTime = robbery.metadata.casino_time
 
     const update = (): void => {
@@ -205,7 +207,7 @@ export function RobberyCard({
     update()
     const interval = setInterval(update, 1000)
     return () => clearInterval(interval)
-  }, [robbery.marker_name, robbery.status, robbery.metadata])
+  }, [active, robbery.marker_name, robbery.status, robbery.metadata])
 
   const handleCopyCasinoCode = (code: string): void => {
     void navigator.clipboard.writeText(code)

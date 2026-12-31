@@ -1,3 +1,4 @@
+import { usePaneActive } from '@renderer/hooks/usePaneActive'
 import { useEffect, useState } from 'react'
 import { fetchUptimeStatus } from '@renderer/lib/uptimeApi'
 import { useRealtime, type RealtimeMessage } from '@renderer/contexts/RealtimeContext'
@@ -31,8 +32,10 @@ export function useUptimeMonitor(monitorName: string): {
   const [status, setStatus] = useState<UptimeMonitorStatus | null>(null)
   const [loading, setLoading] = useState(true)
   const { subscribe } = useRealtime()
+  const active = usePaneActive()
 
   useEffect(() => {
+    if (!active) return undefined
     let cancelled = false
 
     const load = (): void => {
@@ -52,7 +55,7 @@ export function useUptimeMonitor(monitorName: string): {
       cancelled = true
       clearInterval(interval)
     }
-  }, [monitorName])
+  }, [monitorName, active])
 
   useEffect(() => {
     return subscribe((message: RealtimeMessage) => {

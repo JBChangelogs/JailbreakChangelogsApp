@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { usePaneActive } from '@renderer/hooks/usePaneActive'
 
 function formatRelative(unixSeconds: number): string {
   const diff = Math.max(0, Math.floor(Date.now() / 1000) - unixSeconds)
@@ -21,9 +22,10 @@ function msUntilLabelChanges(unixSeconds: number): number {
 
 export function useRelativeTime(unixSeconds: number | null | undefined): string | null {
   const [, forceTick] = useState(0)
+  const active = usePaneActive()
 
   useEffect(() => {
-    if (unixSeconds == null) return undefined
+    if (!active || unixSeconds == null) return undefined
     let timeout: ReturnType<typeof setTimeout>
     const schedule = (): void => {
       timeout = setTimeout(() => {
@@ -33,7 +35,7 @@ export function useRelativeTime(unixSeconds: number | null | undefined): string 
     }
     schedule()
     return () => clearTimeout(timeout)
-  }, [unixSeconds])
+  }, [active, unixSeconds])
 
   if (unixSeconds == null) return null
   return formatRelative(unixSeconds)

@@ -364,6 +364,7 @@ export function ItemValueChart({ history, showMetrics }: { history: ValueHistory
                       strokeWidth={3}
                       dot={false}
                       connectNulls={false}
+                      isAnimationActive={false}
                       fill={`url(#${gradientId}-${s.key})`}
                       fillOpacity={1}
                       activeDot={{ r: 5, fill: 'var(--color-secondary-bg)', stroke: s.color, strokeWidth: 2 }}
@@ -385,7 +386,7 @@ export function ItemValueChart({ history, showMetrics }: { history: ValueHistory
                   <Tooltip content={<ChartTooltip />} cursor={{ fill: '#6b7280', fillOpacity: 0.28 }} />
                   {legend}
                   {visibleSeries.map((s) => (
-                    <Bar key={s.key} dataKey={s.key} name={s.label} fill={s.color} fillOpacity={0.7} radius={[6, 6, 0, 0]} />
+                    <Bar key={s.key} dataKey={s.key} name={s.label} fill={s.color} fillOpacity={0.7} radius={[6, 6, 0, 0]} isAnimationActive={false} />
                   ))}
                 </BarChart>
               )}

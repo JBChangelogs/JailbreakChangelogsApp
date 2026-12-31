@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { Button } from '@renderer/components/ui/button'
 import { cn } from '@renderer/lib/utils'
+import { usePaneActive } from '@renderer/hooks/usePaneActive'
 import { robberyMarkerToDisplayName } from '@renderer/lib/robberyUtils'
 import type { RobberyData } from '@shared/robbery'
 import { RobberyMarkerDisc, RobberyMarkerIcon } from './RobberyMarkerIcon'
@@ -30,6 +31,7 @@ const LABEL_ZOOM = 1.5
 const LABEL_SPACE = 24
 const CLUSTER_DISTANCE = 46
 const REGROUP_INTERVAL = 250
+const MOVER_TICK_MS = 100
 const PAN_STEP = 60
 const GLIDE_TIME = 70
 
@@ -74,10 +76,12 @@ function Svg({ d }: { d: string }): React.JSX.Element {
 
 function MoverStatus({ mover }: { mover: Mover }): React.JSX.Element {
   const [now, setNow] = useState(() => Date.now() / 1000)
+  const moving = !('at' in mover)
   useEffect(() => {
+    if (!moving) return undefined
     const interval = setInterval(() => setNow(Date.now() / 1000), 1000)
     return () => clearInterval(interval)
-  }, [])
+  }, [moving])
 
   if ('at' in mover) return <>{mover.status}</>
   const { kind, born } = mover.route
@@ -162,6 +166,9 @@ export function RobberyMap({
   const elementsRef = useRef(new Map<string, HTMLElement>())
   const viewRef = useRef({ x: 0, y: 0, zoom: 1, size: 0 })
   const glideRef = useRef<{ zoom: number; left: number; top: number } | null>(null)
+  const frameRef = useRef(0)
+  const paintRef = useRef<() => void>(() => {})
+  const active = usePaneActive()
   const [groups, setGroups] = useState<string[][]>([])
   const [selection, setSelection] = useState<Selection | null>(null)
 
@@ -247,6 +254,7 @@ export function RobberyMap({
     const keepCentered = (value: number, length: number): number =>
       Math.min(length / 2, Math.max(length / 2 - size * zoom, value))
     viewRef.current = { x: keepCentered(x, stage.clientWidth), y: keepCentered(y, stage.clientHeight), zoom, size }
+    paintRef.current()
   }, [])
 
   const zoomAt = useCallback(
@@ -265,7 +273,10 @@ export function RobberyMap({
       const from = glideRef.current?.zoom ?? viewRef.current.zoom
       const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, from * factor))
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) zoomAt(zoom / viewRef.current.zoom, left, top)
-      else glideRef.current = { zoom, left, top }
+      else {
+        glideRef.current = { zoom, left, top }
+        paintRef.current()
+      }
     },
     [zoomAt]
   )
@@ -294,11 +305,11 @@ export function RobberyMap({
   }, [fit])
 
   useEffect(() => {
-    let frame = 0
     let lastRegroup = 0
     let lastTime = 0
     const tick = (time: number): void => {
-      const elapsed = Math.min(50, time - lastTime)
+      frameRef.current = 0
+      const elapsed = Math.min(50, lastTime ? time - lastTime : 16)
       lastTime = time
       const target = glideRef.current
       if (target) {
@@ -315,11 +326,26 @@ export function RobberyMap({
         regroup()
       }
       place()
-      frame = requestAnimationFrame(tick)
+      if (glideRef.current) paintRef.current()
+      else lastTime = 0
     }
-    frame = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(frame)
+    paintRef.current = () => {
+      if (!frameRef.current) frameRef.current = requestAnimationFrame(tick)
+    }
+    paintRef.current()
+    return () => {
+      cancelAnimationFrame(frameRef.current)
+      frameRef.current = 0
+      paintRef.current = () => {}
+    }
   }, [regroup, place, zoomAt])
+
+  const hasRoutes = useMemo(() => [...moversById.values()].some((mover) => 'route' in mover), [moversById])
+  useEffect(() => {
+    if (!active || !hasRoutes) return undefined
+    const interval = setInterval(() => paintRef.current(), MOVER_TICK_MS)
+    return () => clearInterval(interval)
+  }, [active, hasRoutes])
 
   useEffect(() => {
     const stage = stageRef.current!

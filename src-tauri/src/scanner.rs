@@ -21,6 +21,8 @@ const TRADE_WINDOW_TOP_SPANS: f64 = 2.9;
 
 type Extent = (f64, f64, f64, f64);
 const AUTO_SCAN_INTERVAL: Duration = Duration::from_millis(150);
+const AUTO_IDLE_INTERVAL: Duration = Duration::from_millis(500);
+const AUTO_IDLE_AFTER: u32 = 10;
 const AUTO_SCAN_CHANGE_THRESHOLD: f64 = 2.0;
 const OCR_IDLE_UNLOAD: Duration = Duration::from_secs(120);
 const OCR_LOAD_RETRY_DELAY: Duration = Duration::from_millis(500);
@@ -667,8 +669,9 @@ fn update_auto_scan() {
         let mut lock: Option<Extent> = None;
         let mut misses = 0;
         let mut searched_at: Option<Instant> = None;
+        let mut unchanged = 0u32;
         while AUTO_GENERATION.load(Ordering::SeqCst) == generation {
-            tokio::time::sleep(AUTO_SCAN_INTERVAL).await;
+            tokio::time::sleep(if unchanged >= AUTO_IDLE_AFTER { AUTO_IDLE_INTERVAL } else { AUTO_SCAN_INTERVAL }).await;
             if lock.is_none() && searched_at.is_some_and(|t| t.elapsed() < AUTO_SEARCH_INTERVAL) {
                 continue;
             }
@@ -683,8 +686,10 @@ fn update_auto_scan() {
             };
             let took = started.elapsed();
             let print = fingerprint(&captured.0);
+            let still = matches!(&last, Some((prev, _)) if same_frame(prev, &print));
+            unchanged = if still { unchanged.saturating_add(1) } else { 0 };
             let result = match &last {
-                Some((prev, result)) if same_frame(prev, &print) => result.clone(),
+                Some((_, result)) if still => result.clone(),
                 _ if lock.is_none() => {
                     searched_at = Some(Instant::now());
                     let mut result = with_origin(with_capture_ms(run_ocr(captured.0.clone()).await, took), captured.1);

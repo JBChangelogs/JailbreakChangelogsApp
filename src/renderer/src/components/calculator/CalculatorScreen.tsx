@@ -10,6 +10,7 @@ import { showToast } from '@renderer/lib/toast'
 import { totalCount, type TradeItemDraft } from '@renderer/lib/tradeItemDraft'
 import { CardGhost, TradeSidePanel, type DragState } from './TradeSidePanel'
 import { ScanControls } from './ScanControls'
+import { InventorySuggestions } from './InventorySuggestions'
 
 function SvgIcon({ d, className }: { d: string; className?: string }): React.JSX.Element {
   return (
@@ -349,6 +350,7 @@ export function CalculatorScreen(): React.JSX.Element {
         <TradeSidePanel side="offering" drag={drag} setDrag={setDrag} />
         <TradeSidePanel side="requesting" drag={drag} setDrag={setDrag} />
         <SummaryBar />
+        <InventorySuggestions />
       </div>
       {drag && <DragGhost drag={drag} />}
     </div>
